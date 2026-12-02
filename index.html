@@ -1,0 +1,2837 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>《老吴》纯本地声控横版闯关 · 哦你个你个大冒险</title>
+  <style>
+    :root {
+      --bg-glass: rgba(15, 23, 42, 0.64);
+      --bg-glass-strong: rgba(15, 23, 42, 0.85);
+      --border-glass: rgba(255, 255, 255, 0.18);
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+      --accent-green: #22c55e;
+      --accent-gold: #facc15;
+      --accent-orange: #f97316;
+      --accent-red: #ef4444;
+      --accent-cyan: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      color: var(--text-main);
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: pointer;
+    }
+
+    /* ==================== 微信浏览器防拦截提示条 ==================== */
+    .wechat-banner {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      padding: 10px 16px;
+      background: linear-gradient(90deg, #dc2626, #ea580c);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      line-height: 1.4;
+    }
+
+    .wechat-banner.visible {
+      display: block;
+    }
+
+    body.has-wechat-banner .top-bar {
+      top: 52px;
+    }
+
+    body.has-wechat-banner .subtitle-radar {
+      top: 162px;
+    }
+
+    /* ==================== 顶部半透明极简控制栏 ==================== */
+    .top-bar {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 14px;
+      padding: 10px 16px;
+      background: var(--bg-glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-glass);
+      border-radius: 16px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.22);
+      font-size: 13px;
+    }
+
+    .bar-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* 音量能量条 */
+    .volume-box {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 230px;
+    }
+
+    .volume-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .volume-val {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #fff;
+    }
+
+    .volume-track {
+      position: relative;
+      width: 100%;
+      height: 12px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .volume-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #22c55e 0%, #84cc16 38%, #facc15 58%, #f97316 78%, #ef4444 100%);
+      border-radius: 999px;
+      transition: width 35ms linear;
+    }
+
+    .volume-ticks {
+      position: relative;
+      height: 14px;
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.8);
+    }
+
+    .tick {
+      position: absolute;
+      transform: translateX(-50%);
+      white-space: nowrap;
+    }
+
+    .tick::before {
+      content: "";
+      position: absolute;
+      top: -15px;
+      left: 50%;
+      width: 1.5px;
+      height: 12px;
+      background: rgba(255, 255, 255, 0.82);
+      pointer-events: none;
+    }
+
+    /* 灵敏度滑块 */
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 5px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .slider-wrap label {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .slider-wrap input[type="range"] {
+      width: 78px;
+      accent-color: var(--accent-cyan);
+      cursor: pointer;
+    }
+
+    .gain-label {
+      font-weight: 700;
+      min-width: 34px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent-cyan);
+    }
+
+    /* 通用胶囊按钮 */
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .pill-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .pill-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .pill-btn.loaded {
+      border-color: rgba(34, 197, 94, 0.65);
+      background: rgba(34, 197, 94, 0.18);
+      color: #bbf7d0;
+    }
+
+    .pill-btn.mic-on {
+      border-color: rgba(34, 197, 94, 0.7);
+      background: rgba(34, 197, 94, 0.2);
+      color: #86efac;
+    }
+
+    .pill-btn.mic-off {
+      border-color: rgba(239, 68, 68, 0.6);
+      background: rgba(239, 68, 68, 0.2);
+      color: #fecaca;
+    }
+
+    .pill-btn.calibrating {
+      border-color: rgba(56, 189, 248, 0.85);
+      background: rgba(56, 189, 248, 0.25);
+      color: #bae6fd;
+    }
+
+    /* 得分显示 */
+    .score-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(0, 0, 0, 0.3);
+      padding: 5px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .score-item {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.15;
+    }
+
+    .score-label {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .score-num {
+      font-size: 16px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #fff;
+    }
+
+    .score-num.best {
+      color: var(--accent-gold);
+    }
+
+    /* 麦克风硬件诊断状态栏 */
+    .diag-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 6px;
+      margin-top: 2px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 11px;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+    }
+
+    .diag-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .diag-device {
+      color: #e2e8f0;
+      font-weight: 600;
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .diag-state {
+      font-variant-numeric: tabular-nums;
+      color: #7dd3fc;
+    }
+
+    .mic-select-wrap {
+      display: none;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mic-select-wrap.visible {
+      display: inline-flex;
+    }
+
+    .mic-select {
+      background: rgba(15, 23, 42, 0.9);
+      color: #fde047;
+      border: 1px solid rgba(250, 204, 21, 0.55);
+      border-radius: 8px;
+      padding: 3px 8px;
+      font-size: 11px;
+      max-width: 220px;
+      cursor: pointer;
+    }
+
+    /* ==================== 实时声学状态雷达 ==================== */
+    .subtitle-radar {
+      position: fixed;
+      top: 118px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 270px;
+      max-width: min(560px, 92vw);
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.56);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, box-shadow 0.2s, background 0.2s;
+      pointer-events: none;
+    }
+
+    .radar-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #94a3b8;
+      flex-shrink: 0;
+      transition: background 0.2s;
+    }
+
+    .radar-dot.listening {
+      background: #22c55e;
+      box-shadow: 0 0 10px #22c55e;
+      animation: pulseDot 1.3s infinite ease-in-out;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.65; }
+    }
+
+    .radar-text {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      color: #f1f5f9;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .radar-badge {
+      margin-left: auto;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .subtitle-radar.match-walk {
+      border-color: rgba(34, 197, 94, 0.9);
+      background: rgba(20, 83, 45, 0.72);
+      box-shadow: 0 0 24px rgba(34, 197, 94, 0.45);
+      transform: translateX(-50%) scale(1.04);
+    }
+
+    .subtitle-radar.match-walk .radar-text {
+      color: #86efac;
+    }
+
+    .subtitle-radar.match-walk .radar-badge {
+      background: #22c55e;
+      color: #052e16;
+    }
+
+    .subtitle-radar.match-jump {
+      border-color: rgba(250, 204, 21, 0.98);
+      background: linear-gradient(135deg, rgba(180, 83, 9, 0.88), rgba(220, 38, 38, 0.82));
+      box-shadow: 0 0 36px rgba(250, 204, 21, 0.75);
+      transform: translateX(-50%) scale(1.12);
+    }
+
+    .subtitle-radar.match-jump .radar-text {
+      color: #fef08a;
+      font-weight: 900;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    .subtitle-radar.match-jump .radar-badge {
+      background: #facc15;
+      color: #451a03;
+    }
+
+    /* 底部快捷键提示 */
+    .bottom-hint {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(8px);
+      font-size: 12px;
+      color: rgba(248, 250, 252, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      margin: 0 2px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      font-weight: 700;
+      font-size: 11px;
+      color: #fff;
+    }
+
+    /* ==================== 弹窗（开始界面 & 结算界面） ==================== */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.54);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 16px;
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 470px;
+      background: var(--bg-glass-strong);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 24px;
+      padding: 28px 26px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      text-align: center;
+    }
+
+    .card-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.18);
+      border: 1px solid rgba(34, 197, 94, 0.48);
+      color: #86efac;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .card h1 {
+      font-size: 25px;
+      font-weight: 900;
+      margin-bottom: 8px;
+      letter-spacing: 0.5px;
+    }
+
+    .card p.desc {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.6;
+      margin-bottom: 18px;
+    }
+
+    .rule-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      text-align: left;
+      margin-bottom: 20px;
+    }
+
+    .rule-item {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+
+    .rule-item strong {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 4px;
+      color: #fff;
+    }
+
+    .rule-item span {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.45;
+      display: block;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 18px 0 20px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 14px 12px;
+    }
+
+    .stat-box .label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .stat-box .value {
+      font-size: 28px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: #fff;
+    }
+
+    .stat-box .value.gold {
+      color: var(--accent-gold);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .primary-btn {
+      flex: 1;
+      min-width: 170px;
+      padding: 13px 20px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(239, 68, 68, 0.38);
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(239, 68, 68, 0.5);
+    }
+
+    .primary-btn:active {
+      transform: translateY(0);
+    }
+
+    .secondary-btn {
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .secondary-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .revive-tip {
+      margin-top: 14px;
+      font-size: 13px;
+      color: #fde047;
+      font-weight: 600;
+    }
+
+    .new-record-tag {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 11px;
+      vertical-align: middle;
+    }
+
+    .hidden-input {
+      display: none;
+    }
+
+    @media (max-width: 768px) {
+      .top-bar {
+        padding: 8px 10px;
+        gap: 8px;
+      }
+      .volume-box {
+        min-width: 165px;
+      }
+      .subtitle-radar {
+        top: 132px;
+      }
+      body.has-wechat-banner .subtitle-radar {
+        top: 174px;
+      }
+      .bottom-hint {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 微信内置浏览器防拦截提示条 -->
+  <div id="wechatBanner" class="wechat-banner">
+    ⚠️ 检测到微信内置浏览器：请点击右上角 ⋯ 选择【在默认浏览器打开】以开启麦克风畅玩
+  </div>
+
+  <!-- 游戏主画布 -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 顶部半透明极简控制栏 -->
+  <header class="top-bar">
+    <div class="bar-group">
+      <button id="micToggleBtn" class="pill-btn mic-off" title="点击开启或关闭麦克风">🎤 麦克风未开启</button>
+
+      <!-- 实时音量能量条 -->
+      <div class="volume-box">
+        <div class="volume-header">
+          <span>实时声学能量</span>
+          <span class="volume-val" id="volumeText">0 dB</span>
+        </div>
+        <div class="volume-track">
+          <div class="volume-fill" id="volumeFill"></div>
+        </div>
+        <div class="volume-ticks">
+          <span class="tick" style="left: 18%; color:#86efac;">行走线18</span>
+          <span class="tick" style="left: 55%; color:#fde047;">老吴起跳55</span>
+          <span class="tick" style="left: 84%; color:#fca5a5;">碎80</span>
+        </div>
+      </div>
+
+      <!-- 灵敏度滑块 -->
+      <div class="slider-wrap" title="调节麦克风音量增益 (0.5x ~ 3.0x)">
+        <label for="gainSlider">灵敏度</label>
+        <input type="range" id="gainSlider" min="0.5" max="3.0" step="0.1" value="1.0" />
+        <span class="gain-label" id="gainValue">1.0x</span>
+      </div>
+
+      <!-- 重新校准底噪按钮 -->
+      <button id="recalibrateBtn" class="pill-btn" title="采样 0.5 秒环境静音底噪，过滤风扇/空调杂音">🎛️ 重新校准底噪</button>
+    </div>
+
+    <div class="bar-group">
+      <!-- 自定义本地音频上传 -->
+      <button class="pill-btn" id="uploadWalkBtn" title="上传自定义“哦你个你个”原声音频">🎵 哦你个原声</button>
+      <input type="file" id="uploadWalkInput" class="hidden-input" accept="audio/*" />
+
+      <button class="pill-btn" id="uploadJumpBtn" title="上传自定义“老吴”原声音频">🔊 老吴原声</button>
+      <input type="file" id="uploadJumpInput" class="hidden-input" accept="audio/*" />
+
+      <!-- 距离得分与最高纪录 -->
+      <div class="score-box">
+        <div class="score-item">
+          <span class="score-label">前进距离</span>
+          <span class="score-num" id="distText">0m</span>
+        </div>
+        <div class="score-item">
+          <span class="score-label">最高纪录</span>
+          <span class="score-num best" id="bestText">0m</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 麦克风硬件诊断状态栏 -->
+    <div class="diag-bar" id="diagBar">
+      <div class="diag-info">
+        <span class="diag-device" id="diagDeviceName">🎙️ 设备: 未连接</span>
+        <span class="diag-state" id="diagStatusText">状态: idle | 原始音量: 0 | 底噪基线: 8</span>
+      </div>
+      <div class="mic-select-wrap" id="micSelectWrap">
+        <label for="micSelect" style="color:#fca5a5;font-weight:700;">⚠️ 无输入信号，切换麦克风:</label>
+        <select id="micSelect" class="mic-select"></select>
+      </div>
+    </div>
+  </header>
+
+  <!-- 实时声学特征气泡雷达 -->
+  <div class="subtitle-radar" id="subtitleRadar">
+    <span class="radar-dot" id="radarDot"></span>
+    <span class="radar-text" id="radarText">纯本地声学引擎就绪 · 断网也能零延迟畅玩</span>
+    <span class="radar-badge" id="radarBadge">待机</span>
+  </div>
+
+  <!-- 底部调试快捷键提示 -->
+  <div class="bottom-hint">
+    静音调试：按住 <span class="kbd">D</span> / <span class="kbd">→</span> 模拟「哦你个你个」行走 · 按住 <span class="kbd">Space</span> / <span class="kbd">鼠标左键</span> 蓄力模拟喊「老吴」起跳
+  </div>
+
+  <!-- 开场弹窗 -->
+  <div class="overlay" id="startOverlay">
+    <div class="card">
+      <div class="card-badge">⚡ 100% 纯本地 Web Audio 声学引擎 · 零网络依赖</div>
+      <h1>《老吴》声控横版大冒险</h1>
+      <p class="desc">点击开始后立即激活本地声学引擎，实时检测音量与节奏！无需在线语音识别，断网也能零延迟跟手畅玩～</p>
+
+      <div class="rule-grid">
+        <div class="rule-item">
+          <strong>🟢 轻念“哦你个你个”</strong>
+          <span>保持 18~52 中低音量与音节起伏，触发猫猫稳步前进。</span>
+        </div>
+        <div class="rule-item">
+          <strong>🟡 爆发大喊“老吴！”</strong>
+          <span>0.15秒内能量瞬间突破 55，立刻起跳！喊越响跳越高！</span>
+        </div>
+        <div class="rule-item">
+          <strong>🧊 易碎玻璃桥</strong>
+          <span>压低声音轻念“哦你个”慢走；大喊或超 80 音量 0.3秒震碎！</span>
+        </div>
+        <div class="rule-item">
+          <strong>🎛️ 智能防杂音</strong>
+          <span>自动扣除环境底噪，顶部随时可点【重新校准底噪】。</span>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="primary-btn" id="startMicBtn">🎤 开启声控开玩</button>
+        <button class="secondary-btn" id="startSilentBtn">⌨️ 静音键鼠试玩</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 结算弹窗 -->
+  <div class="overlay hidden" id="gameOverOverlay">
+    <div class="card">
+      <div class="card-badge" id="deathReasonBadge">💥 闯关失败</div>
+      <h1 id="gameOverTitle">猫猫翻车啦！</h1>
+      <p class="desc" id="gameOverSub">别气馁，深吸一口气再来一次！</p>
+
+      <div class="stats-row">
+        <div class="stat-box">
+          <div class="label">本次前进距离 <span id="newRecordTag" class="new-record-tag" style="display:none;">新纪录</span></div>
+          <div class="value" id="finalDist">0m</div>
+        </div>
+        <div class="stat-box">
+          <div class="label">喊“老吴”最高分贝</div>
+          <div class="value gold" id="finalMaxDb">0 dB</div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="primary-btn" id="restartBtn">🔥 再来一局</button>
+      </div>
+      <div class="revive-tip">🎙️ 提示：直接大喊一声「老吴」也能瞬间复活重开！</div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 《老吴》纯本地声控横版闯关小游戏 — 模块化架构
+     * 完全脱离在线语音 API，100% 本地 Web Audio API 时域 + 频域声学特征识别
+     *
+     * 模块划分：
+     *   1. RetroSFX            — Web Audio 复古音效合成 + 自定义本地音频播放
+     *   2. LocalAudioAnalyzer  — 本地声学分析（底噪校准 + 音节包络行走 + 瞬态脉冲起跳 + 键鼠调试）
+     *   3. Player              — 猫猫物理、土狼时间、跳跃缓冲、音量绑定跳跃、空中滑翔、表情状态机
+     *   4. LevelGenerator      — 动态关卡生成器（普通平台、高低断崖、易碎玻璃桥、尖刺、移动浮板）
+     *   5. Renderer            — 渐变天空、视差远山/云朵、手绘 Q 弹猫猫、声波环、裂纹玻璃与碎片特效
+     *   6. Game                — 主循环、碰撞检测、镜头跟随与震动、微信防拦截与 UI 状态同步
+     * ============================================================================
+     */
+
+    const STORAGE_KEY_BEST = 'laowu_local_voice_best_m_v1';
+    const PIXELS_PER_METER = 36;
+
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v));
+    }
+
+    function randRange(min, max) {
+      return min + Math.random() * (max - min);
+    }
+
+    // ==================== 1. RetroSFX 音效模块 ====================
+    class RetroSFX {
+      constructor() {
+        this.ctx = null;
+        this.customWalkUrl = null;
+        this.customJumpUrl = null;
+        this.lastWalkSfxTime = 0;
+      }
+
+      ensureContext() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      }
+
+      setCustomAudio(type, file) {
+        if (!file) return false;
+        const url = URL.createObjectURL(file);
+        if (type === 'walk') {
+          if (this.customWalkUrl) URL.revokeObjectURL(this.customWalkUrl);
+          this.customWalkUrl = url;
+        } else if (type === 'jump') {
+          if (this.customJumpUrl) URL.revokeObjectURL(this.customJumpUrl);
+          this.customJumpUrl = url;
+        }
+        return true;
+      }
+
+      playWalk() {
+        const now = performance.now();
+        if (now - this.lastWalkSfxTime < 420) return;
+        this.lastWalkSfxTime = now;
+
+        if (this.customWalkUrl) {
+          const audio = new Audio(this.customWalkUrl);
+          audio.volume = 0.7;
+          audio.play().catch(() => {});
+          return;
+        }
+
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const t = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(280, t);
+        osc.frequency.exponentialRampToValueAtTime(360, t + 0.06);
+        gain.gain.setValueAtTime(0.08, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.09);
+      }
+
+      playJump(volumeDb = 65) {
+        if (this.customJumpUrl) {
+          const audio = new Audio(this.customJumpUrl);
+          audio.volume = clamp(0.45 + (volumeDb / 100) * 0.55, 0.45, 1.0);
+          audio.play().catch(() => {});
+          return;
+        }
+
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const t = ctx.currentTime;
+        const power = clamp(volumeDb / 100, 0.3, 1.0);
+
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(220 + power * 100, t);
+        osc.frequency.exponentialRampToValueAtTime(520 + power * 360, t + 0.16);
+        gain.gain.setValueAtTime(0.11 * power, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.21);
+      }
+
+      playGlassCrack() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const t = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(1400, t);
+        osc.frequency.exponentialRampToValueAtTime(420, t + 0.09);
+        gain.gain.setValueAtTime(0.12, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.11);
+      }
+
+      playGlassShatter() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const t = ctx.currentTime;
+        const bufferSize = ctx.sampleRate * 0.22;
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'highpass';
+        filter.frequency.setValueAtTime(1800, t);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.22, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+
+        noise.connect(filter).connect(gain).connect(ctx.destination);
+        noise.start(t);
+      }
+
+      playGameOver() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const t = ctx.currentTime;
+        const notes = [330, 277, 220, 165];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          const start = t + idx * 0.09;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.09, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.14);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.15);
+        });
+      }
+    }
+
+    // ==================== 2. LocalAudioAnalyzer 100% 纯本地声学特征引擎 ====================
+    class LocalAudioAnalyzer {
+      constructor(callbacks) {
+        this.callbacks = callbacks || {};
+        this.gainMultiplier = 1.0;
+
+        // Web Audio API 节点
+        this.micActive = false;
+        this.audioCtx = null;
+        this.analyser = null;
+        this.sourceNode = null;
+        this.micStream = null;
+        this.timeData = null;
+        this.deviceLabel = '未连接';
+        this.selectedDeviceId = '';
+
+        // 环境底噪基准（默认安全低值 8；仅点击“重新校准底噪”时采样 0.5s 且上限 <= 20）
+        this.isCalibrating = false;
+        this.calibrationStart = 0;
+        this.calibrationSamples = [];
+        this.noiseFloorDb = 8;
+
+        // 实时原始音量与扣除底噪后的有效音量 (0~100)
+        this.rawVolume = 0;
+        this.currentVolume = 0;
+        this.smoothedVolume = 0;
+        this.volumeHistory = []; // { t, vol }
+
+        // 行走检测：0.6s 内音节包络起伏 / 稳定中低音发声
+        this.sustainedWalkMs = 0;
+        this.lastWalkNotifyAt = 0;
+
+        // 跳跃检测：0.15s 瞬态脉冲 Onset Detection + 0.35s 防抖冷却
+        this.lastJumpAt = 0;
+        this.jumpCooldownMs = 350;
+
+        // 静音键鼠调试状态
+        this.debugWalkHeld = false;
+        this.debugJumpCharging = false;
+        this.debugChargeStart = 0;
+        this.debugChargeLevel = 0;
+
+        this._bindDebugInputs();
+      }
+
+      setGain(val) {
+        this.gainMultiplier = clamp(val, 0.5, 3.0);
+      }
+
+      /**
+       * 在用户点击手势内创建并强制唤醒 AudioContext
+       */
+      async ensureAudioContext() {
+        if (!this.audioCtx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.audioCtx = new AudioCtx();
+        }
+        if (this.audioCtx.state === 'suspended') {
+          await this.audioCtx.resume();
+        }
+        return this.audioCtx;
+      }
+
+      async startMic(deviceId = '') {
+        try {
+          // 1. 强制唤醒 AudioContext
+          await this.ensureAudioContext();
+
+          // 如果之前已有流，先释放旧流
+          if (this.micStream) {
+            this.micStream.getTracks().forEach(t => t.stop());
+            this.micStream = null;
+          }
+          if (this.sourceNode) {
+            try { this.sourceNode.disconnect(); } catch (_) {}
+            this.sourceNode = null;
+          }
+
+          // 2. 取消浏览器自带回声消除与降噪干扰，开启自动增益
+          const audioConstraints = {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: true
+          };
+          if (deviceId) {
+            audioConstraints.deviceId = { exact: deviceId };
+            this.selectedDeviceId = deviceId;
+          }
+
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
+          this.micStream = stream;
+
+          const track = stream.getAudioTracks()[0];
+          this.deviceLabel = (track && track.label) ? track.label : '默认麦克风设备';
+          const trackSettings = track && track.getSettings ? track.getSettings() : {};
+          if (trackSettings.deviceId) {
+            this.selectedDeviceId = trackSettings.deviceId;
+          }
+
+          // 再次确保 AudioContext 为 running
+          if (this.audioCtx.state === 'suspended') {
+            await this.audioCtx.resume();
+          }
+
+          this.sourceNode = this.audioCtx.createMediaStreamSource(stream);
+          this.analyser = this.audioCtx.createAnalyser();
+          this.analyser.fftSize = 2048;
+          this.analyser.smoothingTimeConstant = 0.2;
+          this.sourceNode.connect(this.analyser);
+
+          this.timeData = new Uint8Array(this.analyser.fftSize);
+          this.micActive = true;
+          this.isCalibrating = false; // 不在启动时自动锁死高底噪，保留安全默认底噪 8
+
+          if (this.callbacks.onMicStateChange) {
+            this.callbacks.onMicStateChange(true, this.deviceLabel);
+          }
+          return true;
+        } catch (err) {
+          console.warn('麦克风初始化失败:', err);
+          if (this.callbacks.onMicError) {
+            this.callbacks.onMicError(err);
+          }
+          return false;
+        }
+      }
+
+      async listAudioInputs() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          return devices.filter(d => d.kind === 'audioinput');
+        } catch (_) {
+          return [];
+        }
+      }
+
+      stopMic() {
+        this.micActive = false;
+        this.isCalibrating = false;
+        if (this.sourceNode) {
+          try { this.sourceNode.disconnect(); } catch (_) {}
+          this.sourceNode = null;
+        }
+        if (this.micStream) {
+          this.micStream.getTracks().forEach(t => t.stop());
+          this.micStream = null;
+        }
+        this.analyser = null;
+        this.deviceLabel = '未连接';
+        this.rawVolume = 0;
+        this.currentVolume = 0;
+        this.smoothedVolume = 0;
+        this.volumeHistory = [];
+        if (this.callbacks.onMicStateChange) {
+          this.callbacks.onMicStateChange(false, this.deviceLabel);
+        }
+      }
+
+      /**
+       * 启动 0.5 秒静音环境底噪校准（上限不超过 20）
+       */
+      startNoiseCalibration() {
+        if (!this.micActive) return;
+        this.isCalibrating = true;
+        this.calibrationStart = performance.now();
+        this.calibrationSamples = [];
+        this.volumeHistory = [];
+        this.sustainedWalkMs = 0;
+        if (this.callbacks.onCalibrationState) {
+          this.callbacks.onCalibrationState(true);
+        }
+      }
+
+      /**
+       * 基于 getByteTimeDomainData 的 RMS 实时音量计算 (0 ~ 100)
+       */
+      _computeRawRmsVolume() {
+        this.analyser.getByteTimeDomainData(this.timeData);
+        let sumSq = 0;
+        for (let i = 0; i < this.timeData.length; i++) {
+          const norm = (this.timeData[i] - 128) / 128;
+          sumSq += norm * norm;
+        }
+        const rms = Math.sqrt(sumSq / this.timeData.length);
+        // 灵敏度映射：即使轻微说话 (rms ~ 0.025) 也能在 0~100 能量条上明显跳动
+        const mapped = Math.pow(rms * 6.0, 0.72) * 100 * this.gainMultiplier;
+        return clamp(mapped, 0, 100);
+      }
+
+      /**
+       * 统计 0.6 秒窗口内的音节包络起伏次数（连续念叨“哦-你-个-你-个”的顿挫感）
+       */
+      _countSyllableFluctuations(now) {
+        const windowStart = now - 600;
+        let fluctuations = 0;
+        let dir = 0; // 1 上升, -1 下降
+        let anchor = null;
+
+        for (let i = 0; i < this.volumeHistory.length; i++) {
+          const item = this.volumeHistory[i];
+          if (item.t < windowStart) continue;
+          if (anchor === null) {
+            anchor = item.vol;
+            continue;
+          }
+          const diff = item.vol - anchor;
+          if (dir === 0) {
+            if (diff > 4.5) { dir = 1; anchor = item.vol; }
+            else if (diff < -4.5) { dir = -1; anchor = item.vol; }
+          } else if (dir === 1) {
+            if (item.vol > anchor) anchor = item.vol;
+            else if (anchor - item.vol > 4.5) {
+              fluctuations++;
+              dir = -1;
+              anchor = item.vol;
+            }
+          } else if (dir === -1) {
+            if (item.vol < anchor) anchor = item.vol;
+            else if (item.vol - anchor > 4.5) {
+              fluctuations++;
+              dir = 1;
+              anchor = item.vol;
+            }
+          }
+        }
+        return fluctuations;
+      }
+
+      /**
+       * 每帧更新声学特征分析与键鼠调试输入
+       */
+      update(dt) {
+        const now = performance.now();
+
+        if (this.micActive && this.analyser && this.timeData) {
+          const rawVol = this._computeRawRmsVolume();
+          this.rawVolume = rawVol;
+
+          // A. 主动点击“重新校准底噪”后的 0.5 秒采样阶段（上限限制不超过 20）
+          if (this.isCalibrating) {
+            this.calibrationSamples.push(rawVol);
+            this.currentVolume = 0;
+            this.smoothedVolume = 0;
+            if (now - this.calibrationStart >= 500) {
+              const sorted = [...this.calibrationSamples].sort((a, b) => a - b);
+              const idx = Math.min(sorted.length - 1, Math.floor(sorted.length * 0.85));
+              this.noiseFloorDb = clamp(Math.round((sorted[idx] || 0) * 1.15 + 2), 2, 20);
+              this.isCalibrating = false;
+              if (this.callbacks.onCalibrationState) {
+                this.callbacks.onCalibrationState(false, this.noiseFloorDb);
+              }
+            }
+            return;
+          }
+
+          // B. 扣除底噪基线得到有效音量 (0~100)
+          const vol = clamp(rawVol - this.noiseFloorDb, 0, 100);
+
+          this.currentVolume = vol;
+          this.smoothedVolume = this.smoothedVolume * 0.55 + vol * 0.45;
+          this.volumeHistory.push({ t: now, vol });
+          while (this.volumeHistory.length > 0 && now - this.volumeHistory[0].t > 700) {
+            this.volumeHistory.shift();
+          }
+
+          // C. 跳跃指令检测：突发高能量瞬态脉冲 (Onset Detection)
+          // 0.15 秒内音量瞬间飙升突破 55，且距离上次跳跃超过 0.35s 冷却
+          let minRecent150 = vol;
+          let maxRecent150 = vol;
+          for (let i = this.volumeHistory.length - 1; i >= 0; i--) {
+            if (now - this.volumeHistory[i].t > 150) break;
+            if (this.volumeHistory[i].vol < minRecent150) minRecent150 = this.volumeHistory[i].vol;
+            if (this.volumeHistory[i].vol > maxRecent150) maxRecent150 = this.volumeHistory[i].vol;
+          }
+          const surge = vol - minRecent150;
+          const isBurstOnset = vol >= 55 && (surge >= 12 || minRecent150 < 48);
+
+          if (isBurstOnset && now - this.lastJumpAt >= this.jumpCooldownMs) {
+            this.lastJumpAt = now;
+            const peakDb = Math.max(vol, maxRecent150);
+            if (this.callbacks.onJumpCommand) {
+              this.callbacks.onJumpCommand(peakDb, 'voice');
+            }
+            if (this.callbacks.onStatusRadar) {
+              this.callbacks.onStatusRadar(`💥 爆发音「老吴！！」(峰值 ${Math.round(peakDb)} dB)`, 'jump');
+            }
+          }
+
+          // D. 行走指令检测：中低能量 (18 ~ 52) + 0.6s 内至少 2 次音节包络起伏 或 稳定中低音发声
+          if (vol >= 18 && vol <= 52) {
+            this.sustainedWalkMs += dt * 1000;
+            const fluctuations = this._countSyllableFluctuations(now);
+            if (fluctuations >= 2 || this.sustainedWalkMs >= 110) {
+              if (this.callbacks.onWalkCommand) {
+                this.callbacks.onWalkCommand('voice');
+              }
+              if (now - this.lastWalkNotifyAt > 360 && this.callbacks.onStatusRadar) {
+                this.lastWalkNotifyAt = now;
+                this.callbacks.onStatusRadar('🟢 检测到「哦你个你个」连续音节，猫猫前进中…', 'walk');
+              }
+            }
+          } else {
+            this.sustainedWalkMs = Math.max(0, this.sustainedWalkMs - dt * 600);
+          }
+        } else {
+          this.rawVolume = 0;
+          this.currentVolume = 0;
+          this.smoothedVolume *= 0.8;
+        }
+
+        // E. 静音键鼠调试模式
+        if (this.debugWalkHeld && this.callbacks.onWalkCommand) {
+          this.callbacks.onWalkCommand('keyboard');
+        }
+        if (this.debugJumpCharging) {
+          const heldSec = (now - this.debugChargeStart) / 1000;
+          this.debugChargeLevel = clamp(55 + (heldSec / 0.65) * 45, 55, 100);
+        } else {
+          this.debugChargeLevel = 0;
+        }
+      }
+
+      getEffectiveVolume() {
+        const kbVol = this.debugJumpCharging ? this.debugChargeLevel : (this.debugWalkHeld ? 30 : 0);
+        return Math.max(this.smoothedVolume, kbVol);
+      }
+
+      _bindDebugInputs() {
+        window.addEventListener('keydown', (e) => {
+          if (e.code === 'KeyD' || e.code === 'ArrowRight') {
+            this.debugWalkHeld = true;
+          }
+          if (e.code === 'Space' && !e.repeat) {
+            e.preventDefault();
+            if (this.callbacks.isGameOver && this.callbacks.isGameOver()) {
+              if (this.callbacks.onQuickRestart) this.callbacks.onQuickRestart();
+              return;
+            }
+            if (!this.debugJumpCharging) {
+              this.debugJumpCharging = true;
+              this.debugChargeStart = performance.now();
+              this.debugChargeLevel = 55;
+            }
+          }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          if (e.code === 'KeyD' || e.code === 'ArrowRight') {
+            this.debugWalkHeld = false;
+          }
+          if (e.code === 'Space') {
+            e.preventDefault();
+            if (this.debugJumpCharging) {
+              const powerDb = clamp(this.debugChargeLevel, 55, 100);
+              this.debugJumpCharging = false;
+              this.debugChargeLevel = 0;
+              if (this.callbacks.onJumpCommand) {
+                this.callbacks.onJumpCommand(powerDb, 'keyboard');
+              }
+              if (this.callbacks.onStatusRadar) {
+                this.callbacks.onStatusRadar(`⌨️ 蓄力喊「老吴！！」(峰值 ${Math.round(powerDb)} dB)`, 'jump');
+              }
+            }
+          }
+        });
+
+        const canvas = document.getElementById('gameCanvas');
+        canvas.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          if (this.callbacks.isGameOver && this.callbacks.isGameOver()) return;
+          if (!this.debugJumpCharging) {
+            this.debugJumpCharging = true;
+            this.debugChargeStart = performance.now();
+            this.debugChargeLevel = 55;
+          }
+        });
+
+        window.addEventListener('pointerup', () => {
+          if (this.debugJumpCharging) {
+            const powerDb = clamp(this.debugChargeLevel, 55, 100);
+            this.debugJumpCharging = false;
+            this.debugChargeLevel = 0;
+            if (this.callbacks.onJumpCommand) {
+              this.callbacks.onJumpCommand(powerDb, 'keyboard');
+            }
+            if (this.callbacks.onStatusRadar) {
+              this.callbacks.onStatusRadar(`🖱️ 蓄力喊「老吴！！」(峰值 ${Math.round(powerDb)} dB)`, 'jump');
+            }
+          }
+        });
+      }
+    }
+
+    // ==================== 3. Player 猫猫主角模块 ====================
+    class Player {
+      constructor(startX, startY) {
+        this.w = 46;
+        this.h = 44;
+        this.reset(startX, startY);
+      }
+
+      reset(startX, startY) {
+        this.x = startX;
+        this.y = startY;
+        this.vx = 0;
+        this.vy = 0;
+        this.grounded = false;
+        this.standingPlatform = null;
+
+        this.walkTimer = 0;
+        this.roarTimer = 0;
+        this.coyoteTimer = 0;
+        this.jumpBufferTimer = 0;
+        this.bufferedJumpDb = 65;
+
+        this.walkPhase = 0;
+        this.idleTime = 0;
+        this.squashX = 1;
+        this.squashY = 1;
+        this.blinkTimer = 2.4;
+        this.isBlinking = false;
+        this.dead = false;
+      }
+
+      triggerWalk(duration = 0.35) {
+        if (this.dead) return;
+        this.walkTimer = Math.max(this.walkTimer, duration);
+      }
+
+      triggerJump(volumeDb, onSuccess) {
+        if (this.dead) return false;
+        if (this.grounded || this.coyoteTimer > 0) {
+          this._executeJump(volumeDb);
+          if (onSuccess) onSuccess(volumeDb);
+          return true;
+        }
+        this.jumpBufferTimer = 0.16;
+        this.bufferedJumpDb = volumeDb;
+        return false;
+      }
+
+      _executeJump(volumeDb) {
+        // 爆发峰值音量 (55~100) 动态映射起跳初速度
+        const norm = clamp((volumeDb - 45) / 55, 0.12, 1.0);
+        this.vy = -(500 + norm * 370);
+        this.vx = Math.max(this.vx, 215 + norm * 110);
+        this.walkTimer = Math.max(this.walkTimer, 0.45);
+        this.roarTimer = 0.68;
+        this.grounded = false;
+        this.coyoteTimer = 0;
+        this.jumpBufferTimer = 0;
+        this.standingPlatform = null;
+        this.squashX = 0.78;
+        this.squashY = 1.28;
+      }
+
+      update(dt, currentVol, onBufferedJump) {
+        if (this.dead) return;
+
+        this.idleTime += dt;
+        if (this.walkTimer > 0) this.walkTimer = Math.max(0, this.walkTimer - dt);
+        if (this.roarTimer > 0) this.roarTimer = Math.max(0, this.roarTimer - dt);
+        if (this.coyoteTimer > 0) this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
+        if (this.jumpBufferTimer > 0) this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
+
+        this.blinkTimer -= dt;
+        if (this.blinkTimer <= 0) {
+          this.isBlinking = !this.isBlinking;
+          this.blinkTimer = this.isBlinking ? 0.12 : randRange(2.2, 4.5);
+        }
+
+        const targetWalkSpeed = 235;
+        if (this.walkTimer > 0) {
+          const accel = this.grounded ? 15 : 6;
+          this.vx += (targetWalkSpeed - this.vx) * Math.min(1, accel * dt);
+          if (this.grounded) {
+            this.walkPhase += dt * 15;
+          }
+        } else {
+          const friction = this.grounded ? 11 : 1.8;
+          this.vx *= Math.max(0, 1 - friction * dt);
+          if (Math.abs(this.vx) < 4) this.vx = 0;
+        }
+
+        // 空中持续发声微调向前滑翔距离
+        let gravity = 1580;
+        if (!this.grounded && currentVol >= 18) {
+          const glideFactor = clamp((currentVol - 18) / 55, 0, 1);
+          if (this.vy > 0) {
+            gravity *= (1 - 0.34 * glideFactor);
+          }
+          this.vx = Math.min(this.vx + 120 * glideFactor * dt, 335);
+        }
+
+        this.vy = Math.min(this.vy + gravity * dt, 1100);
+
+        this.squashX += (1 - this.squashX) * Math.min(1, 12 * dt);
+        this.squashY += (1 - this.squashY) * Math.min(1, 12 * dt);
+
+        if (this.grounded && this.jumpBufferTimer > 0) {
+          const db = this.bufferedJumpDb;
+          this._executeJump(db);
+          if (onBufferedJump) onBufferedJump(db);
+        }
+      }
+    }
+
+    // ==================== 4. LevelGenerator 动态关卡生成器 ====================
+    class LevelGenerator {
+      constructor(baseY) {
+        this.reset(baseY);
+      }
+
+      reset(baseY) {
+        this.baseY = baseY;
+        this.platforms = [];
+        this.spikes = [];
+        this.chunkCount = 0;
+        this.lastY = baseY;
+
+        this.platforms.push({
+          id: 'start',
+          type: 'normal',
+          x: -120,
+          y: baseY,
+          w: 580,
+          h: 220,
+          baseX: -120,
+          baseY: baseY
+        });
+        this.nextX = 460;
+        this.generateUntil(2200);
+      }
+
+      generateUntil(targetX) {
+        while (this.nextX < targetX) {
+          this._spawnNextChunk();
+        }
+      }
+
+      _spawnNextChunk() {
+        this.chunkCount++;
+        const difficulty = clamp(this.chunkCount / 22, 0, 1);
+        const minY = this.baseY - 190;
+        const maxY = this.baseY + 70;
+
+        let pattern;
+        if (this.chunkCount === 1) pattern = 'cliff';
+        else if (this.chunkCount === 2) pattern = 'glass';
+        else if (this.chunkCount === 3) pattern = 'spikes';
+        else if (this.chunkCount === 4) pattern = 'moving';
+        else {
+          const r = Math.random();
+          if (r < 0.28) pattern = 'glass';
+          else if (r < 0.54) pattern = 'cliff';
+          else if (r < 0.78) pattern = 'spikes';
+          else pattern = 'moving';
+        }
+
+        if (pattern === 'cliff') {
+          const gap = randRange(85, 145 + difficulty * 55);
+          const y = clamp(this.lastY + randRange(-95, 70), minY, maxY);
+          const w = randRange(250, 390);
+          this.platforms.push({
+            id: `p_${this.chunkCount}`,
+            type: 'normal',
+            x: this.nextX + gap,
+            y,
+            w,
+            h: 240,
+            baseX: this.nextX + gap,
+            baseY: y
+          });
+          this.nextX += gap + w;
+          this.lastY = y;
+        } else if (pattern === 'glass') {
+          const gap = randRange(75, 115);
+          const y = clamp(this.lastY + randRange(-40, 30), minY + 30, maxY - 10);
+          const bridgeW = randRange(250, 340);
+
+          this.platforms.push({
+            id: `g_${this.chunkCount}`,
+            type: 'glass',
+            x: this.nextX + gap,
+            y,
+            w: bridgeW,
+            h: 26,
+            baseX: this.nextX + gap,
+            baseY: y,
+            state: 'intact',
+            crackTimer: 0
+          });
+
+          const safeW = randRange(200, 270);
+          this.platforms.push({
+            id: `gs_${this.chunkCount}`,
+            type: 'normal',
+            x: this.nextX + gap + bridgeW + 14,
+            y,
+            w: safeW,
+            h: 240,
+            baseX: this.nextX + gap + bridgeW + 14,
+            baseY: y
+          });
+
+          this.nextX += gap + bridgeW + 14 + safeW;
+          this.lastY = y;
+        } else if (pattern === 'spikes') {
+          const gap = randRange(80, 125);
+          const y = clamp(this.lastY + randRange(-55, 45), minY, maxY);
+          const w = randRange(400, 520);
+          const platX = this.nextX + gap;
+
+          this.platforms.push({
+            id: `sp_${this.chunkCount}`,
+            type: 'normal',
+            x: platX,
+            y,
+            w,
+            h: 240,
+            baseX: platX,
+            baseY: y
+          });
+          this.spikes.push({
+            x: platX + w * 0.48,
+            y: y - 24,
+            w: 42,
+            h: 24
+          });
+
+          this.nextX = platX + w;
+          this.lastY = y;
+        } else {
+          const gap1 = randRange(80, 115);
+          const y = clamp(this.lastY + randRange(-50, 30), minY + 40, maxY - 20);
+          const moveW = 145;
+          const isVertical = Math.random() < 0.5;
+          const range = isVertical ? randRange(45, 70) : randRange(50, 80);
+          const speed = randRange(1.5, 2.2);
+          const startX = this.nextX + gap1 + (isVertical ? 0 : range);
+
+          this.platforms.push({
+            id: `m_${this.chunkCount}`,
+            type: 'moving',
+            x: startX,
+            y,
+            w: moveW,
+            h: 24,
+            baseX: startX,
+            baseY: y,
+            prevX: startX,
+            prevY: y,
+            axis: isVertical ? 'y' : 'x',
+            range,
+            speed,
+            phase: Math.random() * Math.PI * 2
+          });
+
+          const afterMoveX = startX + moveW + (isVertical ? 0 : range) + randRange(80, 120);
+          const landW = randRange(230, 320);
+          this.platforms.push({
+            id: `ml_${this.chunkCount}`,
+            type: 'normal',
+            x: afterMoveX,
+            y,
+            w: landW,
+            h: 240,
+            baseX: afterMoveX,
+            baseY: y
+          });
+
+          this.nextX = afterMoveX + landW;
+          this.lastY = y;
+        }
+      }
+
+      update(dt, time, cameraX) {
+        for (const p of this.platforms) {
+          if (p.type === 'moving') {
+            p.prevX = p.x;
+            p.prevY = p.y;
+            const offset = Math.sin(time * p.speed + p.phase) * p.range;
+            if (p.axis === 'x') p.x = p.baseX + offset;
+            else p.y = p.baseY + offset;
+          }
+        }
+        const cullX = cameraX - 600;
+        if (this.platforms.length > 24) {
+          this.platforms = this.platforms.filter(p => p.x + p.w > cullX);
+          this.spikes = this.spikes.filter(s => s.x + s.w > cullX);
+        }
+      }
+    }
+
+    // ==================== 5. Renderer 画面与特效渲染器 ====================
+    class Renderer {
+      constructor(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.width = window.innerWidth;
+        this.height = window.innerHeight;
+        this.clouds = Array.from({ length: 10 }, (_, i) => ({
+          x: i * 260 + randRange(0, 140),
+          y: randRange(75, 230),
+          scale: randRange(0.7, 1.35),
+          speed: randRange(8, 18)
+        }));
+      }
+
+      resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.width = window.innerWidth;
+        this.height = window.innerHeight;
+        this.canvas.width = Math.floor(this.width * dpr);
+        this.canvas.height = Math.floor(this.height * dpr);
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      render(state) {
+        const { ctx, width, height } = this;
+        const { cameraX, shakeX, shakeY, time, player, level, effects, debugChargeLevel } = state;
+
+        ctx.clearRect(0, 0, width, height);
+        this._drawSky(ctx, width, height);
+        this._drawClouds(ctx, width, cameraX, time);
+        this._drawParallaxMountains(ctx, width, height, cameraX);
+
+        ctx.save();
+        ctx.translate(-cameraX + shakeX, shakeY);
+
+        for (const p of level.platforms) {
+          if (p.x + p.w < cameraX - 80 || p.x > cameraX + width + 80) continue;
+          if (p.type === 'glass' && p.state === 'shattered') continue;
+          this._drawPlatform(ctx, p, time);
+        }
+
+        for (const s of level.spikes) {
+          if (s.x + s.w < cameraX - 60 || s.x > cameraX + width + 60) continue;
+          this._drawSpikes(ctx, s);
+        }
+
+        for (const w of effects.shockwaves) {
+          this._drawShockwave(ctx, w);
+        }
+
+        for (const pt of effects.particles) {
+          ctx.save();
+          ctx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1);
+          ctx.translate(pt.x, pt.y);
+          ctx.rotate(pt.rot || 0);
+          ctx.fillStyle = pt.color;
+          if (pt.shape === 'shard') {
+            ctx.beginPath();
+            ctx.moveTo(-pt.size, -pt.size * 0.4);
+            ctx.lineTo(pt.size, -pt.size * 0.2);
+            ctx.lineTo(pt.size * 0.3, pt.size);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, pt.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        this._drawCat(ctx, player, time);
+
+        if (debugChargeLevel > 0) {
+          this._drawChargeBar(ctx, player, debugChargeLevel);
+        }
+
+        if (player.walkTimer > 0 && player.roarTimer <= 0 && !player.dead) {
+          this._drawWalkBubble(ctx, player, time);
+        }
+
+        for (const ft of effects.floatingTexts) {
+          this._drawFloatingText(ctx, ft);
+        }
+
+        ctx.restore();
+      }
+
+      _drawSky(ctx, w, h) {
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, '#38bdf8');
+        grad.addColorStop(0.52, '#bae6fd');
+        grad.addColorStop(0.85, '#fef3c7');
+        grad.addColorStop(1, '#fed7aa');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        const sunX = w * 0.82;
+        const sunY = h * 0.22;
+        const sunGrad = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 110);
+        sunGrad.addColorStop(0, 'rgba(255, 251, 235, 0.98)');
+        sunGrad.addColorStop(0.35, 'rgba(254, 240, 138, 0.55)');
+        sunGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+        ctx.fillStyle = sunGrad;
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 110, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      _drawClouds(ctx, w, cameraX, time) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+        for (const c of this.clouds) {
+          const span = w + 500;
+          const sx = (((c.x - cameraX * 0.14 - time * c.speed) % span) + span) % span - 200;
+          const sy = c.y;
+          const s = c.scale;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 22 * s, 0, Math.PI * 2);
+          ctx.arc(sx + 22 * s, sy - 10 * s, 26 * s, 0, Math.PI * 2);
+          ctx.arc(sx + 48 * s, sy - 2 * s, 22 * s, 0, Math.PI * 2);
+          ctx.arc(sx + 25 * s, sy + 8 * s, 22 * s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      _drawParallaxMountains(ctx, w, h, cameraX) {
+        this._drawHillLayer(ctx, w, h, cameraX * 0.12, h * 0.72, 110, 340, '#93c5fd', 0.55);
+        this._drawHillLayer(ctx, w, h, cameraX * 0.24, h * 0.80, 75, 240, '#60a5fa', 0.48);
+        this._drawHillLayer(ctx, w, h, cameraX * 0.38, h * 0.88, 48, 180, '#6ee7b7', 0.42);
+      }
+
+      _drawHillLayer(ctx, w, h, offset, baseY, amp, period, color, alpha) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        for (let x = 0; x <= w + 24; x += 24) {
+          const wx = x + offset;
+          const y = baseY - Math.sin(wx / period) * amp - Math.cos(wx / (period * 0.55)) * (amp * 0.35);
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      _drawPlatform(ctx, p, time) {
+        ctx.save();
+        if (p.type === 'normal') {
+          const bodyGrad = ctx.createLinearGradient(0, p.y, 0, p.y + p.h);
+          bodyGrad.addColorStop(0, '#92400e');
+          bodyGrad.addColorStop(1, '#451a03');
+          ctx.fillStyle = bodyGrad;
+          this._roundRect(ctx, p.x, p.y + 10, p.w, p.h - 10, 12);
+          ctx.fill();
+
+          ctx.fillStyle = '#22c55e';
+          this._roundRect(ctx, p.x - 2, p.y, p.w + 4, 18, 9);
+          ctx.fill();
+
+          ctx.fillStyle = '#86efac';
+          ctx.fillRect(p.x + 8, p.y + 3, p.w - 16, 4);
+        } else if (p.type === 'glass') {
+          const shaking = p.state === 'cracking' ? Math.sin(time * 90) * 3 : 0;
+          const gx = p.x + shaking;
+          const gy = p.y;
+
+          const grad = ctx.createLinearGradient(gx, gy, gx, gy + p.h);
+          grad.addColorStop(0, p.state === 'cracking' ? 'rgba(254, 202, 202, 0.85)' : 'rgba(186, 230, 253, 0.78)');
+          grad.addColorStop(1, p.state === 'cracking' ? 'rgba(248, 113, 113, 0.55)' : 'rgba(56, 189, 248, 0.45)');
+          ctx.fillStyle = grad;
+          this._roundRect(ctx, gx, gy, p.w, p.h, 8);
+          ctx.fill();
+
+          ctx.strokeStyle = p.state === 'cracking' ? '#ef4444' : 'rgba(255, 255, 255, 0.9)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+          ctx.lineWidth = 2;
+          for (let sx = gx + 22; sx < gx + p.w - 20; sx += 44) {
+            ctx.beginPath();
+            ctx.moveTo(sx, gy + 4);
+            ctx.lineTo(sx - 10, gy + p.h - 4);
+            ctx.stroke();
+          }
+
+          if (p.state === 'cracking') {
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.2;
+            const cx = gx + p.w * 0.5;
+            const cy = gy + p.h * 0.5;
+            for (let i = 0; i < 6; i++) {
+              const angle = (i / 6) * Math.PI * 2 + 0.3;
+              ctx.beginPath();
+              ctx.moveTo(cx, cy);
+              ctx.lineTo(cx + Math.cos(angle) * 28, cy + Math.sin(angle) * 12);
+              ctx.lineTo(cx + Math.cos(angle + 0.2) * 52, cy + Math.sin(angle - 0.1) * 14);
+              ctx.stroke();
+            }
+          }
+
+          ctx.font = 'bold 12px "PingFang SC", "Microsoft YaHei", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = p.state === 'cracking' ? '#dc2626' : '#0369a1';
+          ctx.fillText(p.state === 'cracking' ? '💥 要碎了！！' : '🤫 易碎玻璃 · 轻声念“哦你个”', gx + p.w / 2, gy + p.h + 18);
+        } else if (p.type === 'moving') {
+          const grad = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
+          grad.addColorStop(0, '#fbbf24');
+          grad.addColorStop(1, '#d97706');
+          ctx.fillStyle = grad;
+          this._roundRect(ctx, p.x, p.y, p.w, p.h, 10);
+          ctx.fill();
+
+          ctx.strokeStyle = '#fef3c7';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          const glowH = 8 + Math.sin(time * 16) * 3;
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.7)';
+          ctx.beginPath();
+          ctx.ellipse(p.x + 28, p.y + p.h + 4, 14, glowH * 0.5, 0, 0, Math.PI * 2);
+          ctx.ellipse(p.x + p.w - 28, p.y + p.h + 4, 14, glowH * 0.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      _drawSpikes(ctx, s) {
+        const unitW = s.w / 3;
+        ctx.save();
+        for (let i = 0; i < 3; i++) {
+          const sx = s.x + i * unitW;
+          const grad = ctx.createLinearGradient(sx, s.y, sx, s.y + s.h);
+          grad.addColorStop(0, '#fca5a5');
+          grad.addColorStop(0.45, '#ef4444');
+          grad.addColorStop(1, '#7f1d1d');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(sx, s.y + s.h);
+          ctx.lineTo(sx + unitW * 0.5, s.y);
+          ctx.lineTo(sx + unitW, s.y + s.h);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#450a0a';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      _drawCat(ctx, player, time) {
+        const cx = player.x + player.w / 2;
+        const cy = player.y + player.h / 2;
+        const isWalking = player.walkTimer > 0 && player.grounded;
+        const isRoaring = player.roarTimer > 0;
+
+        const waddleAngle = isWalking ? Math.sin(player.walkPhase) * 0.14 : (isRoaring ? -0.1 : 0);
+        const bobY = isWalking
+          ? -Math.abs(Math.sin(player.walkPhase)) * 5
+          : Math.sin(player.idleTime * 4) * 1.6;
+
+        ctx.save();
+        ctx.translate(cx, cy + bobY);
+        ctx.rotate(waddleAngle);
+        ctx.scale(player.squashX, player.squashY);
+
+        // 尾巴（吼叫时炸毛竖起）
+        ctx.save();
+        const tailWag = isRoaring ? Math.sin(time * 38) * 0.25 : Math.sin(time * 5.5) * 0.22;
+        ctx.translate(-18, 8);
+        ctx.rotate(-0.4 + tailWag);
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = isRoaring ? 9 : 6.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(-14, -8, -10, -22);
+        ctx.stroke();
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = isRoaring ? 5 : 3.5;
+        ctx.stroke();
+        ctx.restore();
+
+        // 小脚丫
+        const legSwing = isWalking ? Math.sin(player.walkPhase) * 7 : 0;
+        ctx.fillStyle = '#e2e8f0';
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(-10 + legSwing, 20, 6.5, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(10 - legSwing, 20, 6.5, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 圆润身体
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(0, 1, 22, 19, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 头顶橘色斑纹
+        ctx.fillStyle = '#fb923c';
+        ctx.beginPath();
+        ctx.ellipse(-5, -13, 11, 6, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 炸毛细节
+        if (isRoaring) {
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 1.8;
+          for (const [tx, ty] of [[-22, -2], [-21, 6], [22, -2], [0, -19]]) {
+            ctx.beginPath();
+            ctx.moveTo(tx, ty - 4);
+            ctx.lineTo(tx + (tx < 0 ? -7 : tx > 0 ? 7 : 0), ty + (ty < -15 ? -7 : 0));
+            ctx.lineTo(tx, ty + 4);
+            ctx.stroke();
+          }
+        }
+
+        // 猫耳
+        const earTwitch = Math.sin(time * 7) > 0.94 ? 0.14 : 0;
+        this._drawEar(ctx, -13, -14, -0.25 - earTwitch, false);
+        this._drawEar(ctx, 13, -14, 0.25 + earTwitch, true);
+
+        // 表情状态机
+        if (isRoaring) {
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2.8;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-12, -6); ctx.lineTo(-4, -2); ctx.lineTo(-11, 0);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(13, -6); ctx.lineTo(5, -2); ctx.lineTo(12, 0);
+          ctx.stroke();
+
+          ctx.fillStyle = '#991b1b';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(2, 8, 9.5, 8.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#fb7185';
+          ctx.beginPath();
+          ctx.ellipse(2, 12.5, 5.5, 3, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.moveTo(-4, 1.5); ctx.lineTo(-1.5, 6.2); ctx.lineTo(0.5, 1.5);
+          ctx.moveTo(4.5, 1.5); ctx.lineTo(6.5, 6.2); ctx.lineTo(8.5, 1.5);
+          ctx.fill();
+        } else {
+          if (player.isBlinking) {
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(-11, -3); ctx.lineTo(-4, -3);
+            ctx.moveTo(5, -3); ctx.lineTo(12, -3);
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(-7, -3, 3.3, 0, Math.PI * 2);
+            ctx.arc(8, -3, 3.3, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(-6, -4.2, 1.2, 0, Math.PI * 2);
+            ctx.arc(9, -4.2, 1.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2.4;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-13, -8.5); ctx.lineTo(-3, -6);
+            ctx.moveTo(14, -8.5); ctx.lineTo(4, -6);
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = '#fb7185';
+          ctx.beginPath();
+          ctx.moveTo(0.5, 1.5); ctx.lineTo(-2, -0.5); ctx.lineTo(3, -0.5);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(-4, 4.5);
+          ctx.quadraticCurveTo(0.5, 2.5, 5, 4.5);
+          ctx.stroke();
+        }
+
+        // 胡须
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-16, 1); ctx.lineTo(-26, -1);
+        ctx.moveTo(-16, 5); ctx.lineTo(-26, 6);
+        ctx.moveTo(16, 1); ctx.lineTo(26, -1);
+        ctx.moveTo(16, 5); ctx.lineTo(26, 6);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      _drawEar(ctx, x, y, rot, isRight) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rot);
+        ctx.fillStyle = isRight ? '#ffffff' : '#fb923c';
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-8, 6);
+        ctx.lineTo(0, -12);
+        ctx.lineTo(8, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fda4af';
+        ctx.beginPath();
+        ctx.moveTo(-4, 4);
+        ctx.lineTo(0, -6);
+        ctx.lineTo(4, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      _drawWalkBubble(ctx, player, time) {
+        const bx = player.x + player.w / 2;
+        const by = player.y - 26 + Math.sin(time * 10) * 3;
+        const text = '哦你个你个...';
+        ctx.save();
+        ctx.font = 'bold 13px "PingFang SC", "Microsoft YaHei", sans-serif';
+        const tw = ctx.measureText(text).width + 20;
+        const th = 26;
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        ctx.strokeStyle = '#16a34a';
+        ctx.lineWidth = 2;
+        this._roundRect(ctx, bx - tw / 2, by - th, tw, th, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(bx - 5, by);
+        ctx.lineTo(bx, by + 6);
+        ctx.lineTo(bx + 5, by);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#15803d';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, bx, by - th / 2 + 1);
+        ctx.restore();
+      }
+
+      _drawChargeBar(ctx, player, chargeLevel) {
+        const x = player.x - 4;
+        const y = player.y - 16;
+        const w = player.w + 8;
+        const h = 7;
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
+        this._roundRect(ctx, x, y, w, h, 4);
+        ctx.fill();
+        ctx.fillStyle = chargeLevel > 80 ? '#ef4444' : '#facc15';
+        this._roundRect(ctx, x, y, (chargeLevel / 100) * w, h, 4);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      _drawShockwave(ctx, w) {
+        const progress = 1 - w.life / w.maxLife;
+        const radius = w.startR + (w.endR - w.startR) * progress;
+        ctx.save();
+        ctx.globalAlpha = (1 - progress) * 0.85;
+        ctx.strokeStyle = w.color;
+        ctx.lineWidth = Math.max(1.5, 6 * (1 - progress));
+        ctx.beginPath();
+        ctx.arc(w.x, w.y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      _drawFloatingText(ctx, ft) {
+        const alpha = clamp(ft.life / (ft.maxLife * 0.45), 0, 1);
+        const scale = ft.scale * (1 + (1 - ft.life / ft.maxLife) * 0.25);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(ft.x, ft.y);
+        ctx.scale(scale, scale);
+        ctx.font = `900 ${ft.fontSize}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#450a0a';
+        ctx.strokeText(ft.text, 0, 0);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, 0, 0);
+        ctx.restore();
+      }
+
+      _roundRect(ctx, x, y, w, h, r) {
+        const rr = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rr);
+        ctx.arcTo(x + w, y + h, x, y + h, rr);
+        ctx.arcTo(x, y + h, x, y, rr);
+        ctx.arcTo(x, y, x + w, y, rr);
+        ctx.closePath();
+      }
+    }
+
+    // ==================== 6. Game 主控模块 ====================
+    class Game {
+      constructor() {
+        this.canvas = document.getElementById('gameCanvas');
+        this.renderer = new Renderer(this.canvas);
+        this.sfx = new RetroSFX();
+
+        this.ui = {
+          wechatBanner: document.getElementById('wechatBanner'),
+          micToggleBtn: document.getElementById('micToggleBtn'),
+          recalibrateBtn: document.getElementById('recalibrateBtn'),
+          volumeFill: document.getElementById('volumeFill'),
+          volumeText: document.getElementById('volumeText'),
+          gainSlider: document.getElementById('gainSlider'),
+          gainValue: document.getElementById('gainValue'),
+          uploadWalkBtn: document.getElementById('uploadWalkBtn'),
+          uploadWalkInput: document.getElementById('uploadWalkInput'),
+          uploadJumpBtn: document.getElementById('uploadJumpBtn'),
+          uploadJumpInput: document.getElementById('uploadJumpInput'),
+          distText: document.getElementById('distText'),
+          bestText: document.getElementById('bestText'),
+          diagDeviceName: document.getElementById('diagDeviceName'),
+          diagStatusText: document.getElementById('diagStatusText'),
+          micSelectWrap: document.getElementById('micSelectWrap'),
+          micSelect: document.getElementById('micSelect'),
+          subtitleRadar: document.getElementById('subtitleRadar'),
+          radarDot: document.getElementById('radarDot'),
+          radarText: document.getElementById('radarText'),
+          radarBadge: document.getElementById('radarBadge'),
+          startOverlay: document.getElementById('startOverlay'),
+          startMicBtn: document.getElementById('startMicBtn'),
+          startSilentBtn: document.getElementById('startSilentBtn'),
+          gameOverOverlay: document.getElementById('gameOverOverlay'),
+          gameOverTitle: document.getElementById('gameOverTitle'),
+          gameOverSub: document.getElementById('gameOverSub'),
+          finalDist: document.getElementById('finalDist'),
+          finalMaxDb: document.getElementById('finalMaxDb'),
+          newRecordTag: document.getElementById('newRecordTag'),
+          restartBtn: document.getElementById('restartBtn')
+        };
+
+        this.started = false;
+        this.gameOver = false;
+        this.gameOverAt = 0;
+        this.time = 0;
+        this.cameraX = 0;
+        this.shakeTimer = 0;
+        this.shakeIntensity = 0;
+        this.subtitleResetTimer = null;
+
+        this.startX = 80;
+        this.distanceMeters = 0;
+        this.bestMeters = parseInt(localStorage.getItem(STORAGE_KEY_BEST) || '0', 10) || 0;
+        this.maxLaowuDb = 0;
+        this.zeroInputElapsed = 0;
+        this.micListPopulated = false;
+
+        this.effects = {
+          shockwaves: [],
+          particles: [],
+          floatingTexts: []
+        };
+
+        this._detectWeChatBrowser();
+        this.renderer.resize();
+        this.baseGroundY = Math.min(this.renderer.height * 0.74, this.renderer.height - 140);
+        this.level = new LevelGenerator(this.baseGroundY);
+        this.player = new Player(this.startX, this.baseGroundY - 60);
+
+        this.analyzer = new LocalAudioAnalyzer({
+          onWalkCommand: (source) => this._handleWalk(source),
+          onJumpCommand: (peakDb, source) => this._handleJump(peakDb, source),
+          onStatusRadar: (text, type) => this._updateRadar(text, type),
+          onMicStateChange: (active, deviceLabel) => this._updateMicUI(active, deviceLabel),
+          onCalibrationState: (running, floorDb) => this._updateCalibrationUI(running, floorDb),
+          onMicError: () => {
+            this._updateRadar('无法获取麦克风权限，可使用键盘 D + Space 试玩', 'neutral');
+          },
+          isGameOver: () => this.gameOver,
+          onQuickRestart: () => this.restart()
+        });
+
+        this.ui.bestText.textContent = `${this.bestMeters}m`;
+        this._bindUI();
+
+        window.addEventListener('resize', () => {
+          this.renderer.resize();
+        });
+
+        this.lastFrameTime = performance.now();
+        requestAnimationFrame((t) => this._loop(t));
+      }
+
+      _detectWeChatBrowser() {
+        if (/MicroMessenger/i.test(navigator.userAgent || '')) {
+          this.ui.wechatBanner.classList.add('visible');
+          document.body.classList.add('has-wechat-banner');
+        }
+      }
+
+      _bindUI() {
+        this.ui.startMicBtn.addEventListener('click', async () => {
+          this.sfx.ensureContext();
+          this.started = true;
+          this.ui.startOverlay.classList.add('hidden');
+          await this.analyzer.ensureAudioContext();
+          await this.analyzer.startMic();
+        });
+
+        this.ui.startSilentBtn.addEventListener('click', () => {
+          this.sfx.ensureContext();
+          this.started = true;
+          this.ui.startOverlay.classList.add('hidden');
+          this._updateRadar('静音调试中：按住 D 走，按住 Space/鼠标左键 蓄力跳', 'neutral');
+        });
+
+        this.ui.micToggleBtn.addEventListener('click', async () => {
+          this.sfx.ensureContext();
+          if (this.analyzer.micActive) {
+            this.analyzer.stopMic();
+          } else {
+            await this.analyzer.ensureAudioContext();
+            await this.analyzer.startMic();
+          }
+        });
+
+        this.ui.micSelect.addEventListener('change', async (e) => {
+          const deviceId = e.target.value;
+          if (deviceId) {
+            this.zeroInputElapsed = 0;
+            await this.analyzer.ensureAudioContext();
+            await this.analyzer.startMic(deviceId);
+          }
+        });
+
+        this.ui.recalibrateBtn.addEventListener('click', () => {
+          if (!this.analyzer.micActive) {
+            this._updateRadar('请先开启麦克风，再校准环境底噪', 'neutral');
+            return;
+          }
+          this.analyzer.startNoiseCalibration();
+        });
+
+        this.ui.gainSlider.addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          this.analyzer.setGain(val);
+          this.ui.gainValue.textContent = `${val.toFixed(1)}x`;
+        });
+
+        this.ui.uploadWalkBtn.addEventListener('click', () => this.ui.uploadWalkInput.click());
+        this.ui.uploadWalkInput.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file && this.sfx.setCustomAudio('walk', file)) {
+            this.ui.uploadWalkBtn.classList.add('loaded');
+            this.ui.uploadWalkBtn.textContent = '✅ 哦你个原声';
+          }
+        });
+
+        this.ui.uploadJumpBtn.addEventListener('click', () => this.ui.uploadJumpInput.click());
+        this.ui.uploadJumpInput.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file && this.sfx.setCustomAudio('jump', file)) {
+            this.ui.uploadJumpBtn.classList.add('loaded');
+            this.ui.uploadJumpBtn.textContent = '✅ 老吴原声';
+          }
+        });
+
+        this.ui.restartBtn.addEventListener('click', () => this.restart());
+      }
+
+      async _refreshMicDeviceList() {
+        const inputs = await this.analyzer.listAudioInputs();
+        const select = this.ui.micSelect;
+        select.innerHTML = '';
+        if (inputs.length === 0) {
+          const opt = document.createElement('option');
+          opt.value = '';
+          opt.textContent = '未发现可用麦克风';
+          select.appendChild(opt);
+          return;
+        }
+        inputs.forEach((dev, idx) => {
+          const opt = document.createElement('option');
+          opt.value = dev.deviceId;
+          opt.textContent = dev.label || `麦克风 ${idx + 1}`;
+          if (dev.deviceId === this.analyzer.selectedDeviceId) {
+            opt.selected = true;
+          }
+          select.appendChild(opt);
+        });
+        this.micListPopulated = true;
+      }
+
+      _updateMicUI(active, deviceLabel = '未连接') {
+        if (active) {
+          this.ui.micToggleBtn.classList.remove('mic-off');
+          this.ui.micToggleBtn.classList.add('mic-on');
+          this.ui.micToggleBtn.textContent = '🎤 声控监听中';
+          this.ui.recalibrateBtn.disabled = false;
+          this.ui.radarDot.classList.add('listening');
+          this.ui.diagDeviceName.textContent = `🎙️ 设备: ${deviceLabel}`;
+          this.zeroInputElapsed = 0;
+          this.micListPopulated = false;
+          this.ui.micSelectWrap.classList.remove('visible');
+          this._updateRadar('✅ 声控已激活！轻念“哦你个你个”前进，喊“老吴”起跳！', 'neutral');
+        } else {
+          this.ui.micToggleBtn.classList.remove('mic-on');
+          this.ui.micToggleBtn.classList.add('mic-off');
+          this.ui.micToggleBtn.textContent = '🎤 麦克风已关闭';
+          this.ui.recalibrateBtn.disabled = true;
+          this.ui.radarDot.classList.remove('listening');
+          this.ui.diagDeviceName.textContent = '🎙️ 设备: 未连接';
+          this.ui.micSelectWrap.classList.remove('visible');
+          this._updateRadar('麦克风已关闭（可按 D / Space 键盘试玩）', 'neutral');
+        }
+      }
+
+      _updateCalibrationUI(running, floorDb = 8) {
+        if (running) {
+          this.ui.recalibrateBtn.classList.add('calibrating');
+          this.ui.recalibrateBtn.textContent = '🎛️ 校准中(0.5s)...';
+          this._updateRadar('🎙️ 正在采样 0.5 秒环境底噪，请保持安静…', 'neutral');
+          this.ui.radarBadge.textContent = '校准中';
+        } else {
+          this.ui.recalibrateBtn.classList.remove('calibrating');
+          this.ui.recalibrateBtn.textContent = '🎛️ 重新校准底噪';
+          this._updateRadar(`✅ 底噪校准完成（基准 ${floorDb} dB）！轻念“哦你个你个”走，大喊“老吴”跳！`, 'neutral');
+          this.ui.radarBadge.textContent = '监听中';
+        }
+      }
+
+      _updateRadar(text, type = 'neutral') {
+        const radar = this.ui.subtitleRadar;
+        radar.classList.remove('match-walk', 'match-jump');
+        this.ui.radarText.textContent = text;
+
+        if (type === 'walk') {
+          radar.classList.add('match-walk');
+          this.ui.radarBadge.textContent = '前进！';
+        } else if (type === 'jump') {
+          radar.classList.add('match-jump');
+          this.ui.radarBadge.textContent = '老吴起跳！';
+        } else {
+          this.ui.radarBadge.textContent = this.analyzer.micActive ? '监听中' : '待机';
+        }
+
+        clearTimeout(this.subtitleResetTimer);
+        if (type !== 'neutral') {
+          this.subtitleResetTimer = setTimeout(() => {
+            radar.classList.remove('match-walk', 'match-jump');
+            this.ui.radarBadge.textContent = this.analyzer.micActive ? '监听中' : '待机';
+          }, type === 'jump' ? 900 : 700);
+        }
+      }
+
+      _handleWalk(source) {
+        if (!this.started || this.gameOver) return;
+        this.player.triggerWalk(source === 'voice' ? 0.35 : 0.25);
+        this.sfx.playWalk();
+      }
+
+      _handleJump(peakDb, source) {
+        if (!this.started) return;
+        // 结算界面再喊“老吴”瞬间复活重开
+        if (this.gameOver) {
+          if (performance.now() - this.gameOverAt > 650) {
+            this.restart(peakDb);
+          }
+          return;
+        }
+
+        // 站在易碎玻璃桥上喊“老吴”，立刻触发裂纹
+        if (this.player.standingPlatform && this.player.standingPlatform.type === 'glass') {
+          this._crackGlassPlatform(this.player.standingPlatform);
+        }
+
+        const roundedDb = Math.round(peakDb);
+        if (roundedDb > this.maxLaowuDb) {
+          this.maxLaowuDb = roundedDb;
+        }
+
+        this.player.triggerJump(peakDb, (usedDb) => {
+          this._onJumpVisuals(usedDb);
+        });
+      }
+
+      _onJumpVisuals(db) {
+        this.sfx.playJump(db);
+        const cx = this.player.x + this.player.w / 2;
+        const cy = this.player.y + this.player.h / 2;
+        const power = clamp(db / 100, 0.4, 1.0);
+
+        this.effects.shockwaves.push({
+          x: cx,
+          y: cy,
+          startR: 16,
+          endR: 95 + power * 85,
+          life: 0.42,
+          maxLife: 0.42,
+          color: db > 75 ? '#facc15' : '#38bdf8'
+        });
+        this.effects.shockwaves.push({
+          x: cx,
+          y: cy,
+          startR: 10,
+          endR: 60 + power * 55,
+          life: 0.3,
+          maxLife: 0.3,
+          color: '#ffffff'
+        });
+
+        this.effects.floatingTexts.push({
+          x: cx,
+          y: this.player.y - 24,
+          vy: -65,
+          text: db >= 80 ? '老吴！！！' : '老吴！！',
+          fontSize: Math.round(24 + power * 14),
+          scale: 1,
+          color: db >= 80 ? '#fef08a' : '#fde047',
+          life: 0.85,
+          maxLife: 0.85
+        });
+
+        if (db >= 70) {
+          this._triggerScreenShake(0.16, 4.5);
+        }
+
+        for (let i = 0; i < 10; i++) {
+          const angle = randRange(0, Math.PI * 2);
+          const spd = randRange(60, 170) * power;
+          this.effects.particles.push({
+            x: cx,
+            y: cy + 12,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd - 40,
+            size: randRange(2.5, 5),
+            color: i % 2 === 0 ? '#facc15' : '#ffffff',
+            life: 0.4,
+            maxLife: 0.4
+          });
+        }
+      }
+
+      _crackGlassPlatform(plat) {
+        if (plat.state !== 'intact') return;
+        plat.state = 'cracking';
+        plat.crackTimer = 0.3;
+        this.sfx.playGlassCrack();
+        this._triggerScreenShake(0.22, 5.5);
+      }
+
+      _shatterGlassPlatform(plat) {
+        plat.state = 'shattered';
+        this.sfx.playGlassShatter();
+        this._triggerScreenShake(0.26, 7.5);
+        if (this.player.standingPlatform === plat) {
+          this.player.standingPlatform = null;
+          this.player.grounded = false;
+        }
+        const count = Math.floor(plat.w / 14);
+        for (let i = 0; i < count; i++) {
+          this.effects.particles.push({
+            x: plat.x + randRange(6, plat.w - 6),
+            y: plat.y + randRange(0, plat.h),
+            vx: randRange(-95, 95),
+            vy: randRange(-120, 40),
+            rot: randRange(0, Math.PI * 2),
+            vrot: randRange(-8, 8),
+            size: randRange(5, 10),
+            shape: 'shard',
+            color: 'rgba(186, 230, 253, 0.92)',
+            gravity: 900,
+            life: 0.85,
+            maxLife: 0.85
+          });
+        }
+      }
+
+      _triggerScreenShake(duration, intensity) {
+        this.shakeTimer = Math.max(this.shakeTimer, duration);
+        this.shakeIntensity = Math.max(this.shakeIntensity, intensity);
+      }
+
+      _die(reasonTitle, reasonSub) {
+        if (this.gameOver) return;
+        this.gameOver = true;
+        this.gameOverAt = performance.now();
+        this.player.dead = true;
+        this.sfx.playGameOver();
+        this._triggerScreenShake(0.32, 9);
+
+        let isNewRecord = false;
+        if (this.distanceMeters > this.bestMeters) {
+          this.bestMeters = this.distanceMeters;
+          localStorage.setItem(STORAGE_KEY_BEST, String(this.bestMeters));
+          this.ui.bestText.textContent = `${this.bestMeters}m`;
+          isNewRecord = true;
+        }
+
+        this.ui.gameOverTitle.textContent = reasonTitle;
+        this.ui.gameOverSub.textContent = reasonSub;
+        this.ui.finalDist.textContent = `${this.distanceMeters}m`;
+        this.ui.finalMaxDb.textContent = `${this.maxLaowuDb} dB`;
+        this.ui.newRecordTag.style.display = isNewRecord ? 'inline-block' : 'none';
+        this.ui.gameOverOverlay.classList.remove('hidden');
+      }
+
+      restart(reviveDb = 0) {
+        this.gameOver = false;
+        this.ui.gameOverOverlay.classList.add('hidden');
+        this.baseGroundY = Math.min(this.renderer.height * 0.74, this.renderer.height - 140);
+        this.level.reset(this.baseGroundY);
+        this.player.reset(this.startX, this.baseGroundY - 60);
+        this.cameraX = 0;
+        this.distanceMeters = 0;
+        this.maxLaowuDb = reviveDb > 0 ? Math.round(reviveDb) : 0;
+        this.effects.shockwaves = [];
+        this.effects.particles = [];
+        this.effects.floatingTexts = [];
+        this.ui.distText.textContent = '0m';
+        if (reviveDb > 0) {
+          this._updateRadar('🔥 喊“老吴”瞬间复活成功！', 'jump');
+        }
+      }
+
+      _updatePhysics(dt) {
+        const effVol = this.analyzer.getEffectiveVolume();
+        this.level.update(dt, this.time, this.cameraX);
+
+        for (const p of this.level.platforms) {
+          if (p.type === 'glass' && p.state === 'cracking') {
+            p.crackTimer -= dt;
+            if (p.crackTimer <= 0) {
+              this._shatterGlassPlatform(p);
+            }
+          }
+        }
+
+        if (this.player.grounded && this.player.standingPlatform && this.player.standingPlatform.type === 'moving') {
+          const mp = this.player.standingPlatform;
+          this.player.x += (mp.x - mp.prevX);
+          this.player.y += (mp.y - mp.prevY);
+        }
+
+        const prevBottom = this.player.y + this.player.h;
+        this.player.update(dt, effVol, (usedDb) => this._onJumpVisuals(usedDb));
+
+        this.player.x += this.player.vx * dt;
+        this.player.y += this.player.vy * dt;
+
+        let landedPlatform = null;
+        const pLeft = this.player.x + 6;
+        const pRight = this.player.x + this.player.w - 6;
+        const pBottom = this.player.y + this.player.h;
+
+        if (this.player.vy >= 0) {
+          for (const plat of this.level.platforms) {
+            if (plat.type === 'glass' && plat.state === 'shattered') continue;
+            if (pRight > plat.x && pLeft < plat.x + plat.w && prevBottom <= plat.y + 14 && pBottom >= plat.y) {
+              this.player.y = plat.y - this.player.h;
+              if (!this.player.grounded && this.player.vy > 220) {
+                this.player.squashX = 1.2;
+                this.player.squashY = 0.82;
+              }
+              this.player.vy = 0;
+              landedPlatform = plat;
+              break;
+            }
+          }
+        }
+
+        if (landedPlatform) {
+          this.player.grounded = true;
+          this.player.standingPlatform = landedPlatform;
+          this.player.coyoteTimer = 0.12;
+
+          if (landedPlatform.type === 'glass' && landedPlatform.state === 'intact' && effVol > 80) {
+            this._crackGlassPlatform(landedPlatform);
+          }
+
+          if (this.player.walkTimer > 0 && Math.random() < 0.25) {
+            this.effects.particles.push({
+              x: this.player.x + 8,
+              y: this.player.y + this.player.h - 2,
+              vx: randRange(-45, -15),
+              vy: randRange(-35, -10),
+              size: randRange(2.5, 4.5),
+              color: 'rgba(255, 255, 255, 0.72)',
+              life: 0.35,
+              maxLife: 0.35
+            });
+          }
+        } else {
+          this.player.grounded = false;
+          this.player.standingPlatform = null;
+        }
+
+        for (const s of this.level.spikes) {
+          if (
+            this.player.x + this.player.w - 10 > s.x + 4 &&
+            this.player.x + 10 < s.x + s.w - 4 &&
+            this.player.y + this.player.h - 4 > s.y + 6 &&
+            this.player.y + 8 < s.y + s.h
+          ) {
+            this._die('🌵 扎到尖刺啦！', '记得提前喊一声“老吴”飞过去～');
+            return;
+          }
+        }
+
+        if (this.player.y > this.renderer.height + 120) {
+          this._die('🕳️ 掉进深渊啦！', '下次试试喊得再响亮一点吧！');
+          return;
+        }
+
+        this.level.generateUntil(this.cameraX + this.renderer.width + 1200);
+
+        const meters = Math.max(0, Math.floor((this.player.x - this.startX) / PIXELS_PER_METER));
+        if (meters > this.distanceMeters) {
+          this.distanceMeters = meters;
+          this.ui.distText.textContent = `${this.distanceMeters}m`;
+        }
+      }
+
+      _updateEffects(dt) {
+        for (let i = this.effects.shockwaves.length - 1; i >= 0; i--) {
+          this.effects.shockwaves[i].life -= dt;
+          if (this.effects.shockwaves[i].life <= 0) this.effects.shockwaves.splice(i, 1);
+        }
+        for (let i = this.effects.particles.length - 1; i >= 0; i--) {
+          const pt = this.effects.particles[i];
+          pt.life -= dt;
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          if (pt.gravity) pt.vy += pt.gravity * dt;
+          if (pt.vrot) pt.rot += pt.vrot * dt;
+          if (pt.life <= 0) this.effects.particles.splice(i, 1);
+        }
+        for (let i = this.effects.floatingTexts.length - 1; i >= 0; i--) {
+          const ft = this.effects.floatingTexts[i];
+          ft.life -= dt;
+          ft.y += ft.vy * dt;
+          ft.vy *= 0.94;
+          if (ft.life <= 0) this.effects.floatingTexts.splice(i, 1);
+        }
+        if (this.shakeTimer > 0) {
+          this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+        }
+      }
+
+      _loop(now) {
+        const dt = Math.min((now - this.lastFrameTime) / 1000, 0.05);
+        this.lastFrameTime = now;
+        this.time += dt;
+
+        this.analyzer.update(dt);
+
+        const effVol = this.analyzer.getEffectiveVolume();
+        this.ui.volumeFill.style.width = `${effVol.toFixed(1)}%`;
+        this.ui.volumeText.textContent = `${Math.round(effVol)} dB`;
+
+        // 更新麦克风硬件诊断状态栏
+        const ctxState = this.analyzer.audioCtx ? this.analyzer.audioCtx.state : 'idle';
+        const rawVolInt = Math.round(this.analyzer.rawVolume);
+        this.ui.diagStatusText.textContent = `状态: ${ctxState} | 原始音量: ${rawVolInt} | 底噪基线: ${this.analyzer.noiseFloorDb}`;
+
+        if (this.analyzer.micActive && !this.analyzer.isCalibrating) {
+          if (rawVolInt === 0) {
+            this.zeroInputElapsed += dt;
+            if (this.zeroInputElapsed >= 1.2) {
+              this.ui.micSelectWrap.classList.add('visible');
+              if (!this.micListPopulated) {
+                this._refreshMicDeviceList();
+              }
+            }
+          } else {
+            this.zeroInputElapsed = 0;
+          }
+        }
+
+        if (this.started && !this.gameOver) {
+          this._updatePhysics(dt);
+        }
+
+        const targetCamX = Math.max(0, this.player.x - this.renderer.width * 0.28);
+        this.cameraX += (targetCamX - this.cameraX) * Math.min(1, 8 * dt);
+
+        this._updateEffects(dt);
+
+        const shakeMag = this.shakeTimer > 0 ? this.shakeIntensity * (this.shakeTimer / 0.25) : 0;
+        const shakeX = shakeMag ? randRange(-shakeMag, shakeMag) : 0;
+        const shakeY = shakeMag ? randRange(-shakeMag, shakeMag) : 0;
+
+        this.renderer.render({
+          cameraX: this.cameraX,
+          shakeX,
+          shakeY,
+          time: this.time,
+          player: this.player,
+          level: this.level,
+          effects: this.effects,
+          debugChargeLevel: this.analyzer.debugChargeLevel
+        });
+
+        requestAnimationFrame((t) => this._loop(t));
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      window.laowuGame = new Game();
+    });
+  </script>
+</body>
+</html>
