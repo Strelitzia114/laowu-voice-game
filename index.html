@@ -1024,6 +1024,7 @@
         // 跳跃检测：0.15s 瞬态脉冲 Onset Detection + 0.35s 防抖冷却
         this.lastJumpAt = 0;
         this.jumpCooldownMs = 350;
+        this.burstFrames = 0;
 
         // 静音键鼠调试状态
         this.debugWalkHeld = false;
@@ -1165,6 +1166,7 @@
 
       /**
        * 基于 getByteTimeDomainData 的 RMS 实时音量计算 (0 ~ 100)
+       * 采用线性映射 + 极低硬件死区，防止静音底噪被非线性曲线放大导致误触发
        */
       _computeRawRmsVolume() {
         this.analyser.getByteTimeDomainData(this.timeData);
@@ -1174,9 +1176,8 @@
           sumSq += norm * norm;
         }
         const rms = Math.sqrt(sumSq / this.timeData.length);
-        // 灵敏度映射：即使轻微说话 (rms ~ 0.025) 也能在 0~100 能量条上明显跳动
-        const mapped = Math.pow(rms * 6.0, 0.72) * 100 * this.gainMultiplier;
-        return clamp(mapped, 0, 100);
+        if (rms < 0.008) return 0; // 过滤纯电路静音底噪
+        return clamp(rms * 260 * this.gainMultiplier, 0, 100);
       }
 
       /**
@@ -1256,7 +1257,7 @@
           }
 
           // C. 跳跃指令检测：突发高能量瞬态脉冲 (Onset Detection)
-          // 0.15 秒内音量瞬间飙升突破 55，且距离上次跳跃超过 0.35s 冷却
+          // 0.15 秒内音量瞬间飙升突破 55（需连续 2 帧确认，防止单帧电流声误跳），且距离上次跳跃超过 0.35s 冷却
           let minRecent150 = vol;
           let maxRecent150 = vol;
           for (let i = this.volumeHistory.length - 1; i >= 0; i--) {
@@ -1265,10 +1266,15 @@
             if (this.volumeHistory[i].vol > maxRecent150) maxRecent150 = this.volumeHistory[i].vol;
           }
           const surge = vol - minRecent150;
-          const isBurstOnset = vol >= 55 && (surge >= 12 || minRecent150 < 48);
+          if (vol >= 55 && surge >= 18) {
+            this.burstFrames++;
+          } else if (vol < 50) {
+            this.burstFrames = 0;
+          }
 
-          if (isBurstOnset && now - this.lastJumpAt >= this.jumpCooldownMs) {
+          if (this.burstFrames >= 2 && now - this.lastJumpAt >= this.jumpCooldownMs) {
             this.lastJumpAt = now;
+            this.burstFrames = 0;
             const peakDb = Math.max(vol, maxRecent150);
             if (this.callbacks.onJumpCommand) {
               this.callbacks.onJumpCommand(peakDb, 'voice');
@@ -1278,11 +1284,12 @@
             }
           }
 
-          // D. 行走指令检测：中低能量 (18 ~ 52) + 0.6s 内至少 2 次音节包络起伏 或 稳定中低音发声
-          if (vol >= 18 && vol <= 52) {
+          // D. 行走指令检测：使用平滑音量处于 18 ~ 52，且持续发声或检测到音节包络起伏
+          const smoothVol = this.smoothedVolume;
+          if (smoothVol >= 18 && smoothVol <= 52) {
             this.sustainedWalkMs += dt * 1000;
             const fluctuations = this._countSyllableFluctuations(now);
-            if (fluctuations >= 2 || this.sustainedWalkMs >= 110) {
+            if ((fluctuations >= 2 && this.sustainedWalkMs >= 100) || this.sustainedWalkMs >= 200) {
               if (this.callbacks.onWalkCommand) {
                 this.callbacks.onWalkCommand('voice');
               }
@@ -1292,7 +1299,7 @@
               }
             }
           } else {
-            this.sustainedWalkMs = Math.max(0, this.sustainedWalkMs - dt * 600);
+            this.sustainedWalkMs = Math.max(0, this.sustainedWalkMs - dt * 700);
           }
         } else {
           this.rawVolume = 0;
