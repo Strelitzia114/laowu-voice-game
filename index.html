@@ -695,9 +695,9 @@
           <div class="volume-fill" id="volumeFill"></div>
         </div>
         <div class="volume-ticks">
-          <span class="tick" style="left: 18%; color:#86efac;">行走线18</span>
-          <span class="tick" style="left: 65%; color:#fde047;">老吴起跳65</span>
-          <span class="tick" style="left: 86%; color:#fca5a5;">碎80</span>
+          <span class="tick" style="left: 16%; color:#86efac;">行走线16</span>
+          <span class="tick" style="left: 52%; color:#fde047;">老吴起跳52</span>
+          <span class="tick" style="left: 84%; color:#fca5a5;">碎80</span>
         </div>
       </div>
 
@@ -772,7 +772,7 @@
         </div>
         <div class="rule-item">
           <strong>🟡 爆发大喊“老吴！”</strong>
-          <span>0.15秒内能量瞬间飙升突破 65，立刻起跳！喊越响跳越高！</span>
+          <span>短促爆发喊出“老吴”（能量突破 52），立刻起跳！喊越响跳越高！</span>
         </div>
         <div class="rule-item">
           <strong>🧊 易碎玻璃桥</strong>
@@ -1002,6 +1002,7 @@
         this.sourceNode = null;
         this.micStream = null;
         this.timeData = null;
+        this.freqData = null;
         this.deviceLabel = '未连接';
         this.selectedDeviceId = '';
 
@@ -1102,6 +1103,7 @@
           this.sourceNode.connect(this.analyser);
 
           this.timeData = new Uint8Array(this.analyser.fftSize);
+          this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
           this.micActive = true;
           this.burstFrames = 0;
           // 启动后自动采样 0.4 秒当前环境底噪（上限 28），防止 AGC 放大静音底噪导致误触发
@@ -1187,6 +1189,28 @@
       }
 
       /**
+       * 计算低频元音(“老吴” 120~650Hz) 与 中高频音节(“哦你个” 700~2800Hz) 的能量比
+       */
+      _getLowHighBandRatio() {
+        if (!this.freqData || !this.analyser) return 1.0;
+        this.analyser.getByteFrequencyData(this.freqData);
+        const sr = this.audioCtx ? this.audioCtx.sampleRate : 48000;
+        const binHz = sr / this.analyser.fftSize;
+        const b1 = Math.max(1, Math.floor(120 / binHz));
+        const b2 = Math.floor(650 / binHz);
+        const b3 = Math.floor(700 / binHz);
+        const b4 = Math.min(this.freqData.length - 1, Math.ceil(2800 / binHz));
+
+        let lowSum = 0, highSum = 0;
+        for (let i = b1; i <= b2; i++) lowSum += this.freqData[i];
+        for (let i = b3; i <= b4; i++) highSum += this.freqData[i];
+
+        const lowAvg = lowSum / Math.max(1, b2 - b1 + 1);
+        const highAvg = highSum / Math.max(1, b4 - b3 + 1);
+        return (lowAvg + 1) / (highAvg + 1);
+      }
+
+      /**
        * 统计 0.6 秒窗口内的音节包络起伏次数与窗口峰值
        */
       _analyzeSyllableWindow(now) {
@@ -1206,18 +1230,18 @@
           }
           const diff = item.vol - anchor;
           if (dir === 0) {
-            if (diff > 6.0) { dir = 1; anchor = item.vol; }
-            else if (diff < -6.0) { dir = -1; anchor = item.vol; }
+            if (diff > 3.2) { dir = 1; anchor = item.vol; }
+            else if (diff < -3.2) { dir = -1; anchor = item.vol; }
           } else if (dir === 1) {
             if (item.vol > anchor) anchor = item.vol;
-            else if (anchor - item.vol > 6.0) {
+            else if (anchor - item.vol > 3.2) {
               fluctuations++;
               dir = -1;
               anchor = item.vol;
             }
           } else if (dir === -1) {
             if (item.vol < anchor) anchor = item.vol;
-            else if (item.vol - anchor > 6.0) {
+            else if (item.vol - anchor > 3.2) {
               fluctuations++;
               dir = 1;
               anchor = item.vol;
@@ -1266,26 +1290,31 @@
             this.volumeHistory.shift();
           }
 
-          // C. 跳跃指令检测：突发高能量瞬态脉冲 (Onset Detection)
-          // 0.15 秒内音量瞬间飙升突破 65 且涨幅 >= 25（连续 2 帧确认），避免正常念“哦你个”误跳
-          let minRecent150 = vol;
+          // C. 跳跃指令检测（“老吴！”）：短促高能爆发 + 低频元音共振特征
+          let minRecent200 = vol;
           let maxRecent150 = vol;
           for (let i = this.volumeHistory.length - 1; i >= 0; i--) {
-            if (now - this.volumeHistory[i].t > 150) break;
-            if (this.volumeHistory[i].vol < minRecent150) minRecent150 = this.volumeHistory[i].vol;
-            if (this.volumeHistory[i].vol > maxRecent150) maxRecent150 = this.volumeHistory[i].vol;
+            const age = now - this.volumeHistory[i].t;
+            if (age <= 200 && this.volumeHistory[i].vol < minRecent200) minRecent200 = this.volumeHistory[i].vol;
+            if (age <= 150 && this.volumeHistory[i].vol > maxRecent150) maxRecent150 = this.volumeHistory[i].vol;
+            if (age > 200) break;
           }
-          const surge = vol - minRecent150;
-          if (vol >= 65 && surge >= 25) {
+          const surge = vol - minRecent200;
+          const lowHighRatio = this._getLowHighBandRatio();
+          // “老吴”低频饱满时略微降低门槛，连读“哦你个”时提高抗误触门槛
+          const jumpThreshold = lowHighRatio > 1.35 ? 48 : 56;
+          if (vol >= jumpThreshold && surge >= 22) {
             this.burstFrames++;
-          } else if (vol < 58) {
+          } else if (vol < 46) {
             this.burstFrames = 0;
           }
 
           if (this.burstFrames >= 2 && now - this.lastJumpAt >= this.jumpCooldownMs) {
             this.lastJumpAt = now;
             this.burstFrames = 0;
-            this.walkSuppressUntil = now + 500; // 喊“老吴”后 0.5 秒内禁止余音触发走路
+            this.sustainedWalkMs = 0;
+            this.volumeHistory = []; // 清空历史窗口，防止“老吴”起落波形被算作走路音节
+            this.walkSuppressUntil = now + 550; // 喊“老吴”后 0.55 秒内禁止余音触发走路
             const peakDb = Math.max(vol, maxRecent150);
             if (this.callbacks.onJumpCommand) {
               this.callbacks.onJumpCommand(peakDb, 'voice');
@@ -1295,11 +1324,12 @@
             }
           }
 
-          // D. 行走指令检测：必须处于中低音量且检测到 >=3 次多音节包络起伏，同时窗口内无大喊峰值
+          // D. 行走指令检测（“哦你个你个”）：中低音量持续念叨 + 多音节起伏，且近期无爆发跳峰
           const smoothVol = this.smoothedVolume;
           if (now > this.walkSuppressUntil && smoothVol >= 15 && smoothVol <= 52) {
+            this.sustainedWalkMs += dt * 1000;
             const { fluctuations, maxInWindow } = this._analyzeSyllableWindow(now);
-            if (fluctuations >= 3 && maxInWindow < 62) {
+            if ((fluctuations >= 2 || this.sustainedWalkMs >= 320) && maxInWindow < 58) {
               if (this.callbacks.onWalkCommand) {
                 this.callbacks.onWalkCommand('voice');
               }
@@ -1308,6 +1338,8 @@
                 this.callbacks.onStatusRadar('🟢 检测到「哦你个你个」连续音节，猫猫前进中…', 'walk');
               }
             }
+          } else {
+            this.sustainedWalkMs = Math.max(0, this.sustainedWalkMs - dt * 800);
           }
         } else {
           this.rawVolume = 0;
