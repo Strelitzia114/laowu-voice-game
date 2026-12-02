@@ -695,8 +695,8 @@
           <div class="volume-fill" id="volumeFill"></div>
         </div>
         <div class="volume-ticks">
-          <span class="tick" style="left: 16%; color:#86efac;">行走线16</span>
-          <span class="tick" style="left: 52%; color:#fde047;">老吴起跳52</span>
+          <span class="tick" style="left: 12%; color:#86efac;">行走线12</span>
+          <span class="tick" style="left: 64%; color:#fde047;">老吴起跳64</span>
           <span class="tick" style="left: 84%; color:#fca5a5;">碎80</span>
         </div>
       </div>
@@ -768,11 +768,11 @@
       <div class="rule-grid">
         <div class="rule-item">
           <strong>🟢 轻念“哦你个你个”</strong>
-          <span>保持 18~52 中低音量与音节起伏，触发猫猫稳步前进。</span>
+          <span>保持 12~58 中低音量与音节起伏，触发猫猫稳步前进。</span>
         </div>
         <div class="rule-item">
           <strong>🟡 爆发大喊“老吴！”</strong>
-          <span>短促爆发喊出“老吴”（能量突破 52），立刻起跳！喊越响跳越高！</span>
+          <span>短促爆发喊出“老吴”（能量突破 64），立刻起跳！喊越响跳越高！</span>
         </div>
         <div class="rule-item">
           <strong>🧊 易碎玻璃桥</strong>
@@ -1290,7 +1290,10 @@
             this.volumeHistory.shift();
           }
 
-          // C. 跳跃指令检测（“老吴！”）：短促高能爆发 + 低频元音共振特征
+          const { fluctuations, maxInWindow } = this._analyzeSyllableWindow(now);
+          const isSpeakingWalk = this.sustainedWalkMs > 150 || fluctuations >= 1;
+
+          // C. 跳跃指令检测（“老吴！”）：高能爆发 + 抑制连续念叨“哦你个你个”时的误触
           let minRecent200 = vol;
           let maxRecent150 = vol;
           for (let i = this.volumeHistory.length - 1; i >= 0; i--) {
@@ -1301,15 +1304,17 @@
           }
           const surge = vol - minRecent200;
           const lowHighRatio = this._getLowHighBandRatio();
-          // “老吴”低频饱满时略微降低门槛，连读“哦你个”时提高抗误触门槛
-          const jumpThreshold = lowHighRatio > 1.35 ? 48 : 56;
-          if (vol >= jumpThreshold && surge >= 22) {
+          // 若当前正处于连续音节念叨中，大幅抬高起跳门槛，防止“哦你个你个”某音节偏响误触发跳跃
+          const baseThreshold = isSpeakingWalk ? 74 : 64;
+          const jumpThreshold = lowHighRatio > 2.8 ? baseThreshold - 4 : baseThreshold;
+          const minSurge = isSpeakingWalk ? 28 : 26;
+          if (vol >= jumpThreshold && surge >= minSurge) {
             this.burstFrames++;
-          } else if (vol < 46) {
+          } else if (vol < jumpThreshold - 8) {
             this.burstFrames = 0;
           }
 
-          if (this.burstFrames >= 2 && now - this.lastJumpAt >= this.jumpCooldownMs) {
+          if (this.burstFrames >= 3 && now - this.lastJumpAt >= this.jumpCooldownMs) {
             this.lastJumpAt = now;
             this.burstFrames = 0;
             this.sustainedWalkMs = 0;
@@ -1326,10 +1331,9 @@
 
           // D. 行走指令检测（“哦你个你个”）：中低音量持续念叨 + 多音节起伏，且近期无爆发跳峰
           const smoothVol = this.smoothedVolume;
-          if (now > this.walkSuppressUntil && smoothVol >= 15 && smoothVol <= 52) {
+          if (now > this.walkSuppressUntil && smoothVol >= 12 && smoothVol <= 58) {
             this.sustainedWalkMs += dt * 1000;
-            const { fluctuations, maxInWindow } = this._analyzeSyllableWindow(now);
-            if ((fluctuations >= 2 || this.sustainedWalkMs >= 320) && maxInWindow < 58) {
+            if ((fluctuations >= 2 || this.sustainedWalkMs >= 260) && maxInWindow < 64) {
               if (this.callbacks.onWalkCommand) {
                 this.callbacks.onWalkCommand('voice');
               }
