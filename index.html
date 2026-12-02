@@ -1102,7 +1102,9 @@
 
           this.timeData = new Uint8Array(this.analyser.fftSize);
           this.micActive = true;
-          this.isCalibrating = false; // 不在启动时自动锁死高底噪，保留安全默认底噪 8
+          this.burstFrames = 0;
+          // 启动后自动采样 0.4 秒当前环境底噪（上限 28），防止 AGC 放大静音底噪导致误触发
+          this.startNoiseCalibration(400, 28);
 
           if (this.callbacks.onMicStateChange) {
             this.callbacks.onMicStateChange(true, this.deviceLabel);
@@ -1150,15 +1152,18 @@
       }
 
       /**
-       * 启动 0.5 秒静音环境底噪校准（上限不超过 20）
+       * 启动静音环境底噪校准（默认 0.5 秒，上限不超过 maxCapDb）
        */
-      startNoiseCalibration() {
+      startNoiseCalibration(durationMs = 500, maxCapDb = 28) {
         if (!this.micActive) return;
         this.isCalibrating = true;
+        this.calibrationDurationMs = durationMs;
+        this.calibrationMaxCapDb = maxCapDb;
         this.calibrationStart = performance.now();
         this.calibrationSamples = [];
         this.volumeHistory = [];
         this.sustainedWalkMs = 0;
+        this.burstFrames = 0;
         if (this.callbacks.onCalibrationState) {
           this.callbacks.onCalibrationState(true);
         }
@@ -1198,18 +1203,18 @@
           }
           const diff = item.vol - anchor;
           if (dir === 0) {
-            if (diff > 4.5) { dir = 1; anchor = item.vol; }
-            else if (diff < -4.5) { dir = -1; anchor = item.vol; }
+            if (diff > 6.0) { dir = 1; anchor = item.vol; }
+            else if (diff < -6.0) { dir = -1; anchor = item.vol; }
           } else if (dir === 1) {
             if (item.vol > anchor) anchor = item.vol;
-            else if (anchor - item.vol > 4.5) {
+            else if (anchor - item.vol > 6.0) {
               fluctuations++;
               dir = -1;
               anchor = item.vol;
             }
           } else if (dir === -1) {
             if (item.vol < anchor) anchor = item.vol;
-            else if (item.vol - anchor > 4.5) {
+            else if (item.vol - anchor > 6.0) {
               fluctuations++;
               dir = 1;
               anchor = item.vol;
@@ -1229,15 +1234,17 @@
           const rawVol = this._computeRawRmsVolume();
           this.rawVolume = rawVol;
 
-          // A. 主动点击“重新校准底噪”后的 0.5 秒采样阶段（上限限制不超过 20）
+          // A. 环境底噪采样阶段
           if (this.isCalibrating) {
             this.calibrationSamples.push(rawVol);
             this.currentVolume = 0;
             this.smoothedVolume = 0;
-            if (now - this.calibrationStart >= 500) {
+            const dur = this.calibrationDurationMs || 500;
+            const cap = this.calibrationMaxCapDb || 28;
+            if (now - this.calibrationStart >= dur) {
               const sorted = [...this.calibrationSamples].sort((a, b) => a - b);
-              const idx = Math.min(sorted.length - 1, Math.floor(sorted.length * 0.85));
-              this.noiseFloorDb = clamp(Math.round((sorted[idx] || 0) * 1.15 + 2), 2, 20);
+              const idx = Math.min(sorted.length - 1, Math.floor(sorted.length * 0.9));
+              this.noiseFloorDb = clamp(Math.round((sorted[idx] || 0) * 1.15 + 3), 6, cap);
               this.isCalibrating = false;
               if (this.callbacks.onCalibrationState) {
                 this.callbacks.onCalibrationState(false, this.noiseFloorDb);
@@ -1266,7 +1273,7 @@
             if (this.volumeHistory[i].vol > maxRecent150) maxRecent150 = this.volumeHistory[i].vol;
           }
           const surge = vol - minRecent150;
-          if (vol >= 55 && surge >= 18) {
+          if (vol >= 55 && surge >= 20) {
             this.burstFrames++;
           } else if (vol < 50) {
             this.burstFrames = 0;
@@ -1284,12 +1291,11 @@
             }
           }
 
-          // D. 行走指令检测：使用平滑音量处于 18 ~ 52，且持续发声或检测到音节包络起伏
+          // D. 行走指令检测：必须检测到音节包络起伏（连续念叨“哦-你-个-你-个”的顿挫感），过滤平直底噪
           const smoothVol = this.smoothedVolume;
-          if (smoothVol >= 18 && smoothVol <= 52) {
-            this.sustainedWalkMs += dt * 1000;
+          if (smoothVol >= 15 && smoothVol <= 54) {
             const fluctuations = this._countSyllableFluctuations(now);
-            if ((fluctuations >= 2 && this.sustainedWalkMs >= 100) || this.sustainedWalkMs >= 200) {
+            if (fluctuations >= 2) {
               if (this.callbacks.onWalkCommand) {
                 this.callbacks.onWalkCommand('voice');
               }
@@ -1298,8 +1304,6 @@
                 this.callbacks.onStatusRadar('🟢 检测到「哦你个你个」连续音节，猫猫前进中…', 'walk');
               }
             }
-          } else {
-            this.sustainedWalkMs = Math.max(0, this.sustainedWalkMs - dt * 700);
           }
         } else {
           this.rawVolume = 0;
