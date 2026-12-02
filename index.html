@@ -696,8 +696,8 @@
         </div>
         <div class="volume-ticks">
           <span class="tick" style="left: 18%; color:#86efac;">行走线18</span>
-          <span class="tick" style="left: 55%; color:#fde047;">老吴起跳55</span>
-          <span class="tick" style="left: 84%; color:#fca5a5;">碎80</span>
+          <span class="tick" style="left: 65%; color:#fde047;">老吴起跳65</span>
+          <span class="tick" style="left: 86%; color:#fca5a5;">碎80</span>
         </div>
       </div>
 
@@ -772,7 +772,7 @@
         </div>
         <div class="rule-item">
           <strong>🟡 爆发大喊“老吴！”</strong>
-          <span>0.15秒内能量瞬间突破 55，立刻起跳！喊越响跳越高！</span>
+          <span>0.15秒内能量瞬间飙升突破 65，立刻起跳！喊越响跳越高！</span>
         </div>
         <div class="rule-item">
           <strong>🧊 易碎玻璃桥</strong>
@@ -1017,9 +1017,10 @@
         this.smoothedVolume = 0;
         this.volumeHistory = []; // { t, vol }
 
-        // 行走检测：0.6s 内音节包络起伏 / 稳定中低音发声
+        // 行走检测：0.6s 内音节包络起伏 / 跳跃后短暂抑制行走避免“老吴”余音触发走路
         this.sustainedWalkMs = 0;
         this.lastWalkNotifyAt = 0;
+        this.walkSuppressUntil = 0;
 
         // 跳跃检测：0.15s 瞬态脉冲 Onset Detection + 0.35s 防抖冷却
         this.lastJumpAt = 0;
@@ -1182,21 +1183,23 @@
         }
         const rms = Math.sqrt(sumSq / this.timeData.length);
         if (rms < 0.008) return 0; // 过滤纯电路静音底噪
-        return clamp(rms * 260 * this.gainMultiplier, 0, 100);
+        return clamp(rms * 220 * this.gainMultiplier, 0, 100);
       }
 
       /**
-       * 统计 0.6 秒窗口内的音节包络起伏次数（连续念叨“哦-你-个-你-个”的顿挫感）
+       * 统计 0.6 秒窗口内的音节包络起伏次数与窗口峰值
        */
-      _countSyllableFluctuations(now) {
+      _analyzeSyllableWindow(now) {
         const windowStart = now - 600;
         let fluctuations = 0;
+        let maxInWindow = 0;
         let dir = 0; // 1 上升, -1 下降
         let anchor = null;
 
         for (let i = 0; i < this.volumeHistory.length; i++) {
           const item = this.volumeHistory[i];
           if (item.t < windowStart) continue;
+          if (item.vol > maxInWindow) maxInWindow = item.vol;
           if (anchor === null) {
             anchor = item.vol;
             continue;
@@ -1221,7 +1224,7 @@
             }
           }
         }
-        return fluctuations;
+        return { fluctuations, maxInWindow };
       }
 
       /**
@@ -1264,7 +1267,7 @@
           }
 
           // C. 跳跃指令检测：突发高能量瞬态脉冲 (Onset Detection)
-          // 0.15 秒内音量瞬间飙升突破 55（需连续 2 帧确认，防止单帧电流声误跳），且距离上次跳跃超过 0.35s 冷却
+          // 0.15 秒内音量瞬间飙升突破 65 且涨幅 >= 25（连续 2 帧确认），避免正常念“哦你个”误跳
           let minRecent150 = vol;
           let maxRecent150 = vol;
           for (let i = this.volumeHistory.length - 1; i >= 0; i--) {
@@ -1273,15 +1276,16 @@
             if (this.volumeHistory[i].vol > maxRecent150) maxRecent150 = this.volumeHistory[i].vol;
           }
           const surge = vol - minRecent150;
-          if (vol >= 55 && surge >= 20) {
+          if (vol >= 65 && surge >= 25) {
             this.burstFrames++;
-          } else if (vol < 50) {
+          } else if (vol < 58) {
             this.burstFrames = 0;
           }
 
           if (this.burstFrames >= 2 && now - this.lastJumpAt >= this.jumpCooldownMs) {
             this.lastJumpAt = now;
             this.burstFrames = 0;
+            this.walkSuppressUntil = now + 500; // 喊“老吴”后 0.5 秒内禁止余音触发走路
             const peakDb = Math.max(vol, maxRecent150);
             if (this.callbacks.onJumpCommand) {
               this.callbacks.onJumpCommand(peakDb, 'voice');
@@ -1291,11 +1295,11 @@
             }
           }
 
-          // D. 行走指令检测：必须检测到音节包络起伏（连续念叨“哦-你-个-你-个”的顿挫感），过滤平直底噪
+          // D. 行走指令检测：必须处于中低音量且检测到 >=3 次多音节包络起伏，同时窗口内无大喊峰值
           const smoothVol = this.smoothedVolume;
-          if (smoothVol >= 15 && smoothVol <= 54) {
-            const fluctuations = this._countSyllableFluctuations(now);
-            if (fluctuations >= 2) {
+          if (now > this.walkSuppressUntil && smoothVol >= 15 && smoothVol <= 52) {
+            const { fluctuations, maxInWindow } = this._analyzeSyllableWindow(now);
+            if (fluctuations >= 3 && maxInWindow < 62) {
               if (this.callbacks.onWalkCommand) {
                 this.callbacks.onWalkCommand('voice');
               }
